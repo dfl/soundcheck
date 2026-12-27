@@ -9,6 +9,7 @@ import datetime as dt
 import os
 import subprocess
 
+from . import tools
 from .runs import (
     DEFAULT_ROLES,
     RESERVED,
@@ -135,7 +136,9 @@ def cmd_plot(a):
     files = [os.path.join(run, f"{r}.wav") for r in ordered_roles(meta) if os.path.isfile(os.path.join(run, f"{r}.wav"))]
     if not files:
         die("no audio in the run: add files with `soundcheck add`")
-    kinds = a.only or ",".join(["stft", "wave"] + (["diff", "ltas"] if len(files) > 1 else []) + (["env"] if a.f0 else []))
+    renders_only = len(files) > 1 and "ref" not in meta["files"]   # same score, so a sample-by-sample residual means something
+    kinds = a.only or ",".join(["stft", "wave"] + (["diff", "ltas"] if len(files) > 1 else []) + (["env"] if a.f0 else [])
+                               + (["residual"] if renders_only else []))
     cmd = ["julia", "--startup-file=no", dipstik(), "plot", kinds, f"--out-dir={run}", "--numbered", *files]
     for k in ("win", "fmax", "floor", "f0", "len", "zoom", "channel", "range", "nh"):
         v = getattr(a, k)
@@ -221,6 +224,27 @@ def main(argv=None):
     s.add_argument("--no-align", action="store_true", help="diff: skip cross-correlation alignment")
     s.add_argument("--dry-run", action="store_true", help="print the dipstik command")
     s.set_defaults(f=cmd_plot)
+
+    s = sub.add_parser("dip", parents=[common], help="dipstik on every file (6 at a time); summary.md table, raw JSON in work/dip/")
+    s.add_argument("--dry-run", action="store_true", help="print the dipstik commands")
+    s.add_argument("args", nargs=argparse.REMAINDER, help="after --: extra dipstik flags, e.g. -- --freqs=220,440 --partials")
+    s.set_defaults(f=tools.cmd_dip)
+
+    s = sub.add_parser("listen", parents=[common], help="listen.wav: the files in order, loudness-matched, with gaps")
+    s.add_argument("--gap", type=float, default=0.5, help="seconds of silence between files (default 0.5)")
+    s.add_argument("--only", help="roles to include, comma-separated (default: all, ref first)")
+    s.add_argument("--no-match", action="store_true", help="keep levels as they are (still trimmed to -1 dBFS peak)")
+    s.set_defaults(f=tools.cmd_listen)
+
+    s = sub.add_parser("exec", parents=[common], help="run a command on the run's files: exec -- cmd {ref} {a} {b} {work} {run}")
+    s.add_argument("args", nargs=argparse.REMAINDER)
+    s.set_defaults(f=tools.cmd_exec)
+
+    s = sub.add_parser("render", parents=[common], help="run a renderer that writes {out}, file the result as a role")
+    s.add_argument("--as", dest="role", required=True, help="role for the result: a, b, or a label like ablate-noise0")
+    s.add_argument("--force", action="store_true")
+    s.add_argument("args", nargs=argparse.REMAINDER, help="after --: the renderer command, with {out}")
+    s.set_defaults(f=tools.cmd_render)
 
     s = sub.add_parser("path", parents=[common], help="print the run dir, or create and print work/<kind>")
     s.add_argument("kind", nargs="?")
