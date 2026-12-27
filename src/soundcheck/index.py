@@ -11,22 +11,39 @@ import subprocess
 
 from .runs import inst_dir, load, ordered_roles, runs_of
 
-CSS = """
-body{font:15px/1.45 -apple-system,system-ui,sans-serif;max-width:1500px;margin:24px auto;padding:0 20px;color:#1f2328;background:#fafafa}
-h1{font-size:22px;margin:0 0 4px} h2{font-size:17px;margin:28px 0 8px;border-bottom:1px solid #ddd;padding-bottom:4px}
-.meta{color:#57606a;font-size:13px} .dirty{color:#bf3989}
-.players{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:8px 18px}
-.players div{display:flex;align-items:center;gap:10px} .players b{min-width:110px}
-audio{width:100%;height:32px}
-.plot{margin:14px 0} .plot img{max-width:100%;border:1px solid #ddd;background:#fff} .plot a{color:inherit}
-table{border-collapse:collapse;font-size:13px;margin:8px 0} td,th{border:1px solid #d0d7de;padding:3px 8px;text-align:left}
-th{background:#f0f2f4} code,pre{font:12px ui-monospace,Menlo,monospace;background:#f0f2f4;border-radius:3px}
-pre{padding:8px;overflow:auto} details{margin:24px 0} summary{cursor:pointer;font-weight:600}
-.runs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
-.run{background:#fff;border:1px solid #ddd;border-radius:6px;padding:10px;text-decoration:none;color:inherit}
-.run img{width:100%;height:150px;object-fit:cover;object-position:left top;background:#111;display:block;margin-bottom:6px}
-.run .noimg{height:150px;background:#eee;margin-bottom:6px} .star{color:#bf8700}
+LIGHT = "--bg:#fafafa;--fg:#1f2328;--muted:#57606a;--line:#d0d7de;--panel:#fff;--code:#f0f2f4;--accent:#0969da;--on:#1f2328;--onfg:#fff;color-scheme:light"
+DARK = "--bg:#0f1115;--fg:#e6e8eb;--muted:#9aa4af;--line:#30363d;--panel:#171a20;--code:#1f242c;--accent:#58a6ff;--on:#e6e8eb;--onfg:#0f1115;color-scheme:dark"
+CSS = f"""
+:root{{{LIGHT}}}
+@media (prefers-color-scheme: dark){{:root:not([data-theme=light]){{{DARK}}}}}
+:root[data-theme=dark]{{{DARK}}}
+body{{font:15px/1.45 -apple-system,system-ui,sans-serif;max-width:1500px;margin:24px auto;padding:0 20px;color:var(--fg);background:var(--bg)}}
+a{{color:var(--accent)}}
+h1{{font-size:22px;margin:0 0 4px}} h2{{font-size:17px;margin:28px 0 8px;border-bottom:1px solid var(--line);padding-bottom:4px}}
+.meta{{color:var(--muted);font-size:13px}} .dirty{{color:#bf3989}}
+.players{{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:8px 18px}}
+.players div{{display:flex;align-items:center;gap:10px}} .players b{{min-width:110px}}
+audio{{width:100%;height:32px}}
+.plot{{margin:14px 0}} .plot img{{max-width:100%;border:1px solid var(--line);background:#fff}} .plot a{{color:inherit}}
+table{{border-collapse:collapse;font-size:13px;margin:8px 0}} td,th{{border:1px solid var(--line);padding:3px 8px;text-align:left}}
+th{{background:var(--code)}} code,pre{{font:12px ui-monospace,Menlo,monospace;background:var(--code);border-radius:3px}}
+pre{{padding:8px;overflow:auto}} details{{margin:24px 0}} summary{{cursor:pointer;font-weight:600}}
+.runs{{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}}
+.run{{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px;text-decoration:none;color:inherit}}
+.run img{{width:100%;height:150px;object-fit:cover;object-position:left top;background:#111;display:block;margin-bottom:6px}}
+.run .noimg{{height:150px;background:var(--code);margin-bottom:6px}} .star{{color:#bf8700}}
+#theme{{position:fixed;top:12px;right:16px;font:12px -apple-system,system-ui,sans-serif;padding:3px 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--muted);cursor:pointer}}
 """
+# Set before first paint (no flash); the button cycles auto -> light -> dark, remembered across pages.
+THEME_HEAD = ("<script>(()=>{const t=localStorage.getItem('soundcheck-theme');"
+              "if(t&&t!=='auto')document.documentElement.dataset.theme=t})()</script>")
+THEME_BUTTON = ("<button id=theme title='theme: auto follows the system'></button><script>(()=>{"
+                "const b=document.getElementById('theme'),o=['auto','light','dark'];"
+                "const set=t=>{localStorage.setItem('soundcheck-theme',t);"
+                "t==='auto'?delete document.documentElement.dataset.theme:document.documentElement.dataset.theme=t;b.textContent=t};"
+                "set(localStorage.getItem('soundcheck-theme')||'auto');"
+                "b.onclick=()=>set(o[(o.indexOf(b.textContent)+1)%3])})()</script>")
+
 
 
 def esc(s):
@@ -161,14 +178,11 @@ def compare_section(run, axes):
     js = read(os.path.join(HERE, "compare.js"))
     return ('<h2>Compare</h2><div id="compare" class=cmp><div class=bar>'
             + '<button class=play title="space">&#9654;</button><span class=views></span><span class=hears></span>'
-            + '<label class=alt title="a: when a loop ends, switch between the first file and the one compared">'
-            + '<input type=checkbox id=cmp-alt checked> alternate in loop</label><span class=readout></span></div>'
+            + '<button class=alt title="each pass of the loop switches between the two files (key: a)" hidden></button>'
+            + '<span class=readout></span></div>'
             + '<div class=view><div class=fax></div><div class=stage-wrap><div class=stage>' + "".join(imgs)
             + '<div class=region></div><div class=playhead></div><div class=ticks></div></div></div></div>'
-            + '<div class=legend></div><div class=help>a / b: see and hear that file (switches at the same moment) &middot; '
-            + 'diff: see the difference, keep hearing the same file &middot; space play &middot; click to seek &middot; '
-            + 'drag to loop, Esc clears &middot; arrows step &middot; ctrl or alt + wheel, or pinch, to zoom &middot; '
-            + 'click a plot below to seek there</div></div>'
+            + '<div class=legend></div></div>'
             + f'<script type="application/json" id="cmp-data">{blob}</script><script>{js}</script>')
 
 
@@ -180,7 +194,7 @@ def run_page(run):
     plots = sorted(n for n in os.listdir(run) if re.fullmatch(r"\d\d-[a-z0-9-]+\.png", n))
     axes = plot_axes(run)
     css = CSS + read(os.path.join(HERE, "compare.css"))
-    parts = [f"<!doctype html><meta charset=utf-8><title>{esc(meta['inst'])}: {esc(meta['feature'])}</title><style>{css}</style>",
+    parts = [f"<!doctype html><meta charset=utf-8><title>{esc(meta['inst'])}: {esc(meta['feature'])}</title><style>{css}</style>{THEME_HEAD}{THEME_BUTTON}",
              f'<p class=meta><a href="../index.html">{esc(meta["inst"])}</a> / {esc(name)}</p>',
              f"<h1>{esc(meta['inst'])}: {esc(meta['feature'])}</h1>",
              f"<p class=meta>{esc(meta['created'][:16].replace('T', ' '))} &middot; {git_line(meta)}</p>"]
@@ -229,7 +243,7 @@ def inst_page(inst):
         cards.append(f'<a class=run href="{esc(n)}/index.html">{thumb}<b>{star}{esc(m["feature"])}</b>'
                      f'<div class=meta>{esc(m["created"][:16].replace("T", " "))} &middot; <code>{esc(sha)}</code></div>'
                      f'<div class=meta>{esc(" ".join(m["files"]) or "no files yet")}</div></a>')
-    page = (f"<!doctype html><meta charset=utf-8><title>{esc(inst)} runs</title><style>{CSS}</style>"
+    page = (f"<!doctype html><meta charset=utf-8><title>{esc(inst)} runs</title><style>{CSS}</style>{THEME_HEAD}{THEME_BUTTON}"
             f"<h1>{esc(inst)}</h1><p class=meta>{len(cards)} runs, newest first</p><div class=runs>{''.join(cards)}</div>")
     with open(os.path.join(d, "index.html"), "w") as fh:
         fh.write(page)

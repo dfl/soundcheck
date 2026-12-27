@@ -1,11 +1,10 @@
 .cmp .bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 8px 44px}
-.cmp button{font:13px -apple-system,system-ui,sans-serif;padding:3px 10px;border:1px solid #bbb;border-radius:4px;background:#fff;cursor:pointer}
-.cmp button.on{background:#1f2328;color:#fff;border-color:#1f2328}
+.cmp button{font:13px -apple-system,system-ui,sans-serif;padding:3px 10px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--fg);cursor:pointer}
+.cmp button.on{background:var(--on);color:var(--onfg);border-color:var(--on)}
 .cmp button.play{min-width:40px}
-.cmp button kbd{font:10px ui-monospace,Menlo,monospace;opacity:.6;margin-right:4px}
-.cmp .readout{font:12px ui-monospace,Menlo,monospace;color:#57606a;margin-left:auto}
+.cmp .readout{font:12px ui-monospace,Menlo,monospace;color:var(--muted);margin-left:auto}
 .cmp .view{display:flex}
-.cmp .fax{position:relative;width:44px;height:360px;flex:none;font-size:11px;color:#57606a}
+.cmp .fax{position:relative;width:44px;height:360px;flex:none;font-size:11px;color:var(--muted)}
 .cmp .fax span{position:absolute;right:5px;transform:translateY(-50%)}
 .cmp .stage-wrap{flex:1;overflow-x:auto;overflow-y:hidden}
 .cmp .stage{position:relative;width:100%;height:380px;cursor:crosshair;user-select:none;-webkit-user-select:none}
@@ -13,16 +12,16 @@
 .cmp .stage img.on{display:block}
 .cmp .playhead{position:absolute;top:0;height:360px;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 3px #000;pointer-events:none}
 .cmp .region{position:absolute;top:0;height:360px;background:rgba(255,255,255,.16);border-left:1px solid #fff;border-right:1px solid #fff;display:none;pointer-events:none}
-.cmp .ticks span{position:absolute;top:363px;font-size:11px;color:#57606a;transform:translateX(-50%)}
+.cmp .ticks span{position:absolute;top:363px;font-size:11px;color:var(--muted);transform:translateX(-50%)}
 .cmp .legend{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:13px;margin:4px 0 0 44px;min-height:20px}
-.cmp .legend i{display:inline-block;width:12px;height:12px;margin-right:5px;vertical-align:-1px;border-radius:2px}
-.cmp .legend small{color:#57606a}
-.cmp .help{font-size:12px;color:#57606a;margin:4px 0 0 44px}
 .plot a{position:relative;display:inline-block}
 .plot .ph{position:absolute;width:2px;margin-left:-1px;background:#e5194a;pointer-events:none;display:none}
 .cmp .views,.cmp .hears{display:flex;gap:6px;align-items:center}
 .cmp .hears{margin-left:14px}
-.cmp .hears .lab{font-size:13px;color:#57606a}
 .cmp button.hear::after{content:" \266A";color:#d97706}
 .cmp button.on.hear::after{color:#fbbf24}
-.cmp label.alt{font-size:13px;color:#57606a;margin-left:14px}
+.cmp button.alt{margin-left:14px}
+.cmp .legend{gap:8px;font-size:13px}
+.cmp .keybar{display:flex;width:260px;height:12px;border-radius:6px;overflow:hidden}
+.cmp .keybar span{min-width:4px;cursor:help}
+.cmp .keybar span:hover{outline:2px solid var(--fg);outline-offset:-2px}
