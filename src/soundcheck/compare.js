@@ -69,7 +69,10 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
     const seg = e.target.closest('[data-tip]'), tip = $('.tip', legendEl);
     if (!seg || !tip) return;
     tip.textContent = seg.dataset.tip;
-    tip.style.left = (seg.offsetLeft + seg.offsetWidth / 2) + 'px';
+    // centre on the segment, then clamp so the whole tip stays inside the window
+    const host = legendEl.getBoundingClientRect(), r = seg.getBoundingClientRect(), w = tip.offsetWidth, pad = 8;
+    const x = Math.min(Math.max(r.left + r.width / 2 - w / 2, pad), document.documentElement.clientWidth - w - pad);
+    tip.style.left = (x - host.left) + 'px';
     tip.classList.add('show');
   });
   legendEl.addEventListener('mouseout', e => { if (e.target.closest('[data-tip]')) $('.tip', legendEl)?.classList.remove('show'); });

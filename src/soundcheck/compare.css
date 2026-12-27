@@ -27,6 +27,6 @@
 .cmp .keybar span:hover{outline:2px solid var(--fg);outline-offset:-2px}
 .cmp .ticks span.first{transform:none}
 .cmp .legend{position:relative}
-.cmp .legend .tip{position:absolute;bottom:22px;transform:translateX(-50%);white-space:nowrap;background:var(--on);color:var(--onfg);font-size:12px;padding:4px 8px;border-radius:4px;pointer-events:none;opacity:0;transition:opacity .08s}
+.cmp .legend .tip{position:absolute;bottom:22px;white-space:nowrap;background:var(--on);color:var(--onfg);font-size:12px;padding:4px 8px;border-radius:4px;pointer-events:none;opacity:0;transition:opacity .08s}
 .cmp .legend .tip.show{opacity:1}
 .cmp .ticks span.last{transform:translateX(-100%)}
