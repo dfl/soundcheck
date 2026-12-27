@@ -164,11 +164,36 @@ Doc updates once `plot` and `dip` exist (build step 7), shown to the user before
 - `~/.claude/CLAUDE.md`, DSP section: "Look first" points to `soundcheck plot`, "Then measure" to `soundcheck dip`, plus one line: every comparison starts with `soundcheck new <feature>`.
 - `~/.claude/DSP.md`: rule 0 (runs only, never /tmp or build/), Tools section rewritten around soundcheck with the raw dipstik / stft_ab commands kept as the fallback.
 
+## Code to extract from rangiin_re/tools (survey 2026-12-27)
+
+Goes into `soundcheck/analysis.py` as plain functions (signal in, numbers out; no global SR,
+no hard-coded paths). Best version of each, by file:function:
+
+| soundcheck function | from | used by |
+|---|---|---|
+| `load_mono` (resample, pick channel) | `body_from_notes.mono` | everything |
+| `ltas`, `true_envelope` (dB, gated frames) | `true_env.py` (same as `cep_env.true_env`, which is in ln units) | ltas plot |
+| per-frame true-envelope diff, same-pitch frames only | `cep_env.py` main | ltas plot, timbre checks |
+| harmonic peaks + floor between harmonics, 1/6-octave diff | `harm_diff.harmonics` / `analyse` | ltas plot, HNR |
+| `flux_onsets` (log flux, 1024/5 ms, 0.4-13 kHz, p75, 70 ms) | `fable2_rebuild.py:89-92` (inline) | stroke compare (DSP.md rule 15) |
+| `env_db` 10 ms, stroke shape (attack 10-90 %, 60 ms decay slope) | `stroke_time_compare.env` / `strokes` | wave plot, stroke compare |
+| `peak_to_floor` (p98 - p20, 1-3 kHz, 0.25 s) | `fable3_render.pf` | rule 14 check |
+| `noise_floor` per band (between-harmonics and p20 modes) | `noise_bed.floor_db` | rule 12 check |
+| per-harmonic dB vs time, AM depth after 0.4 s detrend | `fable2_flicker.py:11-15` | env plot |
+| cents track of harmonic k, median of 3 strongest | `alto_copyvib.track` | pitch plot, wobble |
+| partial decay dB/s (heterodyne DFT at k f0, within 45 dB of max) | `fit_string_decay.decay_rates` | env plot, cross-check of dipstik `--partials` |
+| `refine_f0` (harmonic-sum grid +-3 %), octave check | `body_from_notes.refine_f0` + `body_from_bowed.track_f0` | --f0 auto |
+| `min_phase_ir` from a dB curve | `body_from_notes.min_phase_ir` | "EQ the diff" follow-up |
+
+New, not in rangiin_re: cross-correlation alignment, onset matching (count, matched within +-40 ms,
+signed offset), fast pitch wobble std (track near 1 kHz, 40 ms frames, std after 0.3 s detrend),
+LUFS-style loudness match (today every script matches RMS, over the whole file or the first second).
+
 ## Build order (each step usable on its own)
 
 1. [done] soundcheck repo + venv, `soundcheck new` / `soundcheck add` / `soundcheck ls`, run.json. Tests on synthetic sines. [done] `ref`, `play`.
 2. `soundcheck plot`: stft (port of stft_ab.py) + wave stacked. Try on one real erhu run.
-3. diff, ltas + true envelope, env per partial.
+3. `analysis.py` from the table above (tests on synthetic tones), then diff, ltas + true envelope, env per partial.
 4. residual mode with alignment + automatic mode choice.
 5. `soundcheck dip`, `soundcheck listen`, `soundcheck exec` / `render`.
 6. index.html per run and per instrument.
