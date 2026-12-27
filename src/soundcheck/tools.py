@@ -210,15 +210,15 @@ def cmd_render(a):
     if not ROLE.fullmatch(role) or role in RESERVED:
         die(f"bad role {role!r}")
     args = passthrough(a.args)
-    if not any("{out}" in x for x in args):
-        die("the command must write to {out}")
+    if not any("{out}" in x or "{outdir}" in x for x in args):
+        die("the command must write to {out} (a file) or into {outdir} as <role>.wav")
     top = os.path.join(run, f"{role}.wav")
     if os.path.exists(top) and not a.force:
         die(f"{role}.wav exists (use --force)")
     rdir = os.path.join(run, "work", "renders")
     os.makedirs(rdir, exist_ok=True)
     out = os.path.join(rdir, f"{role}.wav")
-    cmd = fill(args, placeholders(run, load(run), {"out": out}))
+    cmd = fill(args, placeholders(run, load(run), {"out": out, "outdir": rdir}))
     run_logged(run, "render", cmd)
     if not os.path.isfile(out):
         die(f"the command exited 0 but did not write {out}")

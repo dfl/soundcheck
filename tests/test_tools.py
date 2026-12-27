@@ -126,6 +126,12 @@ def test_render_files_output_as_role(renders, tmp_path, capsys):
     assert f["render"][0] == "cp" and f["render"][-1].endswith("work/renders/ablate-noise0.wav")
 
 
+def test_render_outdir_for_renderers_that_take_a_folder(renders, tmp_path, capsys):
+    src = sine(tmp_path / "rendered.wav", 330)
+    run("render", "--as", "c", "--", "sh", "-c", f"cp {src} {{outdir}}/c.wav")
+    assert (renders / "c.wav").exists()
+
+
 def test_render_needs_out_placeholder(renders):
     with pytest.raises(SystemExit):
         run("render", "--as", "c", "--", "true")
