@@ -71,4 +71,4 @@ def test_plot_writes_numbered_pngs_and_logs(filled, capsys):
     meta = json.loads((filled / "work" / "run.json").read_text())
     assert meta["commands"][-1]["cmd"][3] == "plot"
     top = set(os.listdir(filled))
-    assert top <= {"02-wave.png", "notes.md", "ref.wav", "a.wav", "b.wav", "ablate-noise0.wav", "work"}
+    assert top <= {"index.html", "02-wave.png", "notes.md", "ref.wav", "a.wav", "b.wav", "ablate-noise0.wav", "work"}

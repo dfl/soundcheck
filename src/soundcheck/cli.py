@@ -9,7 +9,7 @@ import datetime as dt
 import os
 import subprocess
 
-from . import tools
+from . import index, tools
 from .runs import (
     DEFAULT_ROLES,
     RESERVED,
@@ -155,6 +155,28 @@ def cmd_plot(a):
     print(r.stdout, end="")
 
 
+REFRESH = {"new", "add", "plot", "dip", "listen", "exec", "render"}
+
+
+def cmd_index(a):
+    inst = instrument(a.inst)
+    targets = runs_of(inst) if a.all else [select(inst, a.run)]
+    for r in targets:
+        index.run_page(r)
+    index.inst_page(inst)
+    print(os.path.join(inst_dir(inst), "index.html") if a.all else os.path.join(targets[0], "index.html"))
+
+
+def cmd_open(a):
+    inst = instrument(a.inst)
+    page = os.path.join(inst_dir(inst), "index.html") if a.inst_page else os.path.join(select(inst, a.run), "index.html")
+    if not os.path.isfile(page):
+        index.inst_page(inst) if a.inst_page else index.run_page(os.path.dirname(page))
+    if a.dry_run:
+        return print(page)
+    subprocess.run(["open", page], check=False)
+
+
 def cmd_path(a):
     run = select(instrument(a.inst), a.run)
     if not a.kind:
@@ -246,6 +268,15 @@ def main(argv=None):
     s.add_argument("args", nargs=argparse.REMAINDER, help="after --: the renderer command, with {out}")
     s.set_defaults(f=tools.cmd_render)
 
+    s = sub.add_parser("index", parents=[common], help="rebuild index.html for the run (and the instrument page)")
+    s.add_argument("--all", action="store_true", help="every run of the instrument")
+    s.set_defaults(f=cmd_index)
+
+    s = sub.add_parser("open", parents=[common], help="open the run's index.html in the browser")
+    s.add_argument("--inst-page", action="store_true", help="open the instrument's list of runs instead")
+    s.add_argument("--dry-run", action="store_true", help="print the path")
+    s.set_defaults(f=cmd_open)
+
     s = sub.add_parser("path", parents=[common], help="print the run dir, or create and print work/<kind>")
     s.add_argument("kind", nargs="?")
     s.set_defaults(f=cmd_path)
@@ -256,4 +287,6 @@ def main(argv=None):
 
     a = p.parse_args(argv)
     a.f(a)
+    if a.cmd in REFRESH and not getattr(a, "dry_run", False):
+        index.refresh(select(instrument(a.inst), a.run))
     return 0

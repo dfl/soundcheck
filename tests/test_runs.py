@@ -47,7 +47,7 @@ def test_new_makes_named_run_with_work_dir_and_latest(root, repo, capsys):
     run("new", "bow-pressure")
     out = capsys.readouterr().out.strip()
     d = root / "erhu"
-    runs = [p for p in d.iterdir() if p.name != "latest"]
+    runs = [p for p in d.iterdir() if p.name not in ("latest", "index.html")]
     assert len(runs) == 1
     name = runs[0].name
     assert name.endswith("-bow-pressure")
