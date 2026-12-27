@@ -148,13 +148,29 @@ All plots: dpi and size fixed so they are readable when opened with Read, titles
 2. Inventory list first (dir, file count, size, newest date, guessed instrument) written to `runs/_import_inventory.md` for the user to mark keep / import / delete.
 3. Nothing is deleted without that list being approved.
 
+## Integration with the existing tools
+
+soundcheck does not reimplement analysis. It owns the folder, the naming and the plots,
+and calls the existing tools on the run's files.
+
+| tool | today (global CLAUDE.md / DSP.md) | with soundcheck |
+|---|---|---|
+| `stft_ab.py` | `stft_ab.py out.png real.wav@12.3 model.wav@0.5 --len 1.5 --win 30 --f0 98.2`, output path chosen by hand | its code moves into `soundcheck plot` (same look, same flags), writes `01-stft.png` at the top level; `stft_ab.py` stays as a shim for files outside a run |
+| dipstik | `julia dipstik.jl x.wav --json ...` by hand, results read from the terminal | `soundcheck dip [--freqs ...]` runs it on every role, about 6 in parallel; mono downmix in `work/analysis/` first (dipstik is mono only, the Fujara master is stereo); raw json in `work/dip/`; `summary.md` table: DC, peak, clipping, decay per partial, cepstral distance to ref, and the real-vs-real floor when a second take (`ref2`) is in the run |
+| Basic Pitch, rangiin_re tools, one-off scripts | write wherever | `soundcheck exec -- <cmd> {ref} {a} {b} {work}`: placeholders become the run's paths, stdout/stderr go to `work/logs/`, the command line goes into run.json. `soundcheck render` is the same thing with `{out}` |
+| Python venv | borrowed from `rangiin_re/.venv` | soundcheck's own venv (numpy, scipy, soundfile, matplotlib, librosa) |
+
+Doc updates once `plot` and `dip` exist (build step 7), shown to the user before editing:
+- `~/.claude/CLAUDE.md`, DSP section: "Look first" points to `soundcheck plot`, "Then measure" to `soundcheck dip`, plus one line: every comparison starts with `soundcheck new <feature>`.
+- `~/.claude/DSP.md`: rule 0 (runs only, never /tmp or build/), Tools section rewritten around soundcheck with the raw dipstik / stft_ab commands kept as the fallback.
+
 ## Build order (each step usable on its own)
 
-1. soundcheck repo + venv, `soundcheck new` / `soundcheck add` / `soundcheck ls`, run.json. Tests on synthetic sines.
+1. [done] soundcheck repo + venv, `soundcheck new` / `soundcheck add` / `soundcheck ls`, run.json. Tests on synthetic sines. [done] `ref`, `play`.
 2. `soundcheck plot`: stft (port of stft_ab.py) + wave stacked. Try on one real erhu run.
 3. diff, ltas + true envelope, env per partial.
 4. residual mode with alignment + automatic mode choice.
-5. `soundcheck dip`, `soundcheck listen`, `soundcheck render`.
+5. `soundcheck dip`, `soundcheck listen`, `soundcheck exec` / `render`.
 6. index.html per run and per instrument.
 7. DSP.md update, stft_ab.py shim, `--out` in the renderers.
 8. Inventory of old dirs, then import / delete with approval.
