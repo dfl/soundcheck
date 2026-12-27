@@ -265,11 +265,14 @@ def cmd_plot(a):
     files = [os.path.join(run, f"{r}.wav") for r in ordered_roles(meta) if os.path.isfile(os.path.join(run, f"{r}.wav"))]
     if not files:
         die("no audio in the run: add files with `soundcheck add`")
-    cmd = ["julia", "--startup-file=no", dipstik(), "plot", a.only, f"--out-dir={run}", "--numbered", *files]
-    for k in ("win", "fmax", "floor", "f0", "len", "zoom", "channel"):
+    kinds = a.only or ",".join(["stft", "wave"] + (["diff", "ltas"] if len(files) > 1 else []) + (["env"] if a.f0 else []))
+    cmd = ["julia", "--startup-file=no", dipstik(), "plot", kinds, f"--out-dir={run}", "--numbered", *files]
+    for k in ("win", "fmax", "floor", "f0", "len", "zoom", "channel", "range", "nh"):
         v = getattr(a, k)
         if v is not None:
             cmd.append(f"--{k}={v}")
+    if a.no_align:
+        cmd.append("--no-align")
     if a.dry_run:
         return print(" ".join(cmd))
     r = subprocess.run(cmd, capture_output=True, text=True)
@@ -335,7 +338,7 @@ def main(argv=None):
     s.set_defaults(f=cmd_play)
 
     s = sub.add_parser("plot", parents=[common], help="comparison plots of the run's files (dipstik plot), numbered PNGs at the top level")
-    s.add_argument("--only", default="stft,wave", help="kinds, comma-separated (default: stft,wave)")
+    s.add_argument("--only", help="kinds, comma-separated: stft, wave, diff, ltas, env (default: stft,wave; plus diff,ltas with 2+ files; plus env with --f0)")
     s.add_argument("--win", help="STFT window ms (5-10 attacks, 20-30 fast notes, 60+ single partials)")
     s.add_argument("--fmax", help="top of the linear STFT panel, Hz")
     s.add_argument("--floor", help="dB range below each file's loudest bin")
@@ -343,6 +346,9 @@ def main(argv=None):
     s.add_argument("--len", help="seconds from the start of each file")
     s.add_argument("--zoom", help="wave: zoomed column LEN@T")
     s.add_argument("--channel", help="left|right|mid|side for stereo files")
+    s.add_argument("--range", help="diff: colour range +-dB")
+    s.add_argument("--nh", help="env: number of harmonics")
+    s.add_argument("--no-align", action="store_true", help="diff: skip cross-correlation alignment")
     s.add_argument("--dry-run", action="store_true", help="print the dipstik command")
     s.set_defaults(f=cmd_plot)
 

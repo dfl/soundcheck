@@ -199,7 +199,7 @@ LUFS-style loudness match (today every script matches RMS, over the whole file o
 
 1. [done] soundcheck repo + venv, `soundcheck new` / `soundcheck add` / `soundcheck ls`, run.json. Tests on synthetic sines. [done] `ref`, `play`.
 2. [done] dipstik: own Julia project, `dipstik plot stft` (port of stft_ab.py) + `dipstik plot wave`; `soundcheck plot` calls them. Try on one real erhu run.
-3. dipstik `src/analysis.jl` from the table above, then `plot diff`, `plot ltas` (true envelope), `plot env` (per partial).
+3. [done] dipstik `src/analysis.jl` (stft, ltas, true envelope, alignment, harmonic tracks, decay rates) and `plot diff`, `plot ltas`, `plot env`. Still to port for checks: flux onsets + onset matching, peak-to-floor, noise floor per band, cents track + pitch wobble, refine_f0, min_phase_ir.
 4. residual mode with alignment + automatic mode choice.
 5. `soundcheck dip`, `soundcheck listen`, `soundcheck exec` / `render`.
 6. index.html per run and per instrument.

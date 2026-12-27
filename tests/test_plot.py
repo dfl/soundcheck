@@ -27,7 +27,7 @@ def test_plot_calls_dipstik_with_files_in_role_order(filled, capsys, monkeypatch
     monkeypatch.setenv("SOUNDCHECK_DIPSTIK", "/x/dipstik.jl")
     cmd = dry(capsys)
     assert cmd[:4] == ["julia", "--startup-file=no", "/x/dipstik.jl", "plot"]
-    assert cmd[4] == "stft,wave"
+    assert cmd[4] == "stft,wave,diff,ltas"
     assert f"--out-dir={filled}" in cmd and "--numbered" in cmd
     files = [c for c in cmd if c.endswith(".wav")]
     assert [os.path.basename(f) for f in files] == ["ref.wav", "a.wav", "b.wav", "ablate-noise0.wav"]
@@ -37,6 +37,23 @@ def test_plot_passes_options_through(filled, capsys):
     cmd = dry(capsys, "--only", "wave", "--win", "10", "--f0", "220", "--zoom", "0.1@0.2", "--len", "1", "--channel", "left")
     assert cmd[4] == "wave"
     for flag in ["--win=10", "--f0=220", "--zoom=0.1@0.2", "--len=1", "--channel=left"]:
+        assert flag in cmd
+
+
+def test_plot_default_kinds_follow_the_run(root, repo, tmp_path, capsys):  # noqa: F811
+    run("new", "one-file")
+    run("add", str(sine(tmp_path / "r.wav", 220)), "--as", "ref")
+    capsys.readouterr()
+    assert dry(capsys)[4] == "stft,wave"
+    run("add", str(sine(tmp_path / "a.wav", 220)), "--as", "a")
+    capsys.readouterr()
+    assert dry(capsys)[4] == "stft,wave,diff,ltas"
+    assert dry(capsys, "--f0", "220")[4] == "stft,wave,diff,ltas,env"
+
+
+def test_plot_passes_diff_and_env_options(filled, capsys):
+    cmd = dry(capsys, "--range", "12", "--nh", "8", "--no-align")
+    for flag in ["--range=12", "--nh=8", "--no-align"]:
         assert flag in cmd
 
 
