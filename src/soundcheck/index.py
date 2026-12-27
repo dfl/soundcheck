@@ -143,7 +143,7 @@ def compare_section(run, axes):
     lay = load_json(os.path.join(run, "work", "layers", "layers.json"))
     if not lay or len(lay.get("files", [])) < 2:
         return ""
-    sources, srcs_html, res_html, imgs = [], [], [], []
+    sources, imgs = [], []
     for i, f in enumerate(lay["files"]):
         lab = f["label"]
         src = play_copy(run, lab) if os.path.isfile(os.path.join(run, f"{lab}.wav")) else f"{lab}.wav"
@@ -156,24 +156,19 @@ def compare_section(run, axes):
         for r in (res or {}).get("files", []):
             sources.append({"label": f"{f['label']} {r['name']}", "src": f"work/layers/{r['file']}", "lag": 0,
                             "gain_db": None, "file": i, "residue": True, "boost_db": res.get("gain_db")})
-    for i, so in enumerate(sources):
-        key = f"<kbd>{i + 1}</kbd>" if i < 9 else ""
-        title = f' title="residue, boosted {so["boost_db"]:+.1f} dB"' if so["residue"] and so.get("boost_db") is not None else ""
-        (res_html if so["residue"] else srcs_html).append(f'<button class=src data-i={i}{title}>{key}{esc(so["label"])}</button>')
     data = {**lay, "sources": sources, "axes": axes}
     blob = json.dumps(data).replace("</", "<\\/")
     js = read(os.path.join(HERE, "compare.js"))
-    return ('<h2>Compare</h2><div id="compare" class=cmp><div class=bar><button class=play title="space">&#9654;</button>'
-            + "".join(srcs_html) + "<span class=sep></span>"
-            + '<button class=mode data-m=spec title="s">spectrogram</button><button class=mode data-m=changes title="c">changes</button>'
-            + ("<span class=sep></span>residue: " + "".join(res_html) if res_html else "")
-            + '<span class=sep></span><label title="a"><input type=checkbox id=cmp-alt checked> alternate in loop</label>'
-            + '<button class=unloop title="Esc">clear loop</button><span class=readout></span></div>'
+    return ('<h2>Compare</h2><div id="compare" class=cmp><div class=bar>'
+            + '<button class=play title="space">&#9654;</button><span class=views></span><span class=hears></span>'
+            + '<label class=alt title="a: when a loop ends, switch between the first file and the one compared">'
+            + '<input type=checkbox id=cmp-alt checked> alternate in loop</label><span class=readout></span></div>'
             + '<div class=view><div class=fax></div><div class=stage-wrap><div class=stage>' + "".join(imgs)
             + '<div class=region></div><div class=playhead></div><div class=ticks></div></div></div></div>'
-            + '<div class=legend></div><div class=help>1-9 switch file at the same moment (sound and picture) &middot; space play &middot; '
-            + 'click to seek, drag to loop (alternates with the first file) &middot; s / c spectrogram / changes &middot; '
-            + 'arrows step &middot; ctrl or alt + wheel, or pinch, to zoom &middot; click a plot below to seek there</div></div>'
+            + '<div class=legend></div><div class=help>a / b: see and hear that file (switches at the same moment) &middot; '
+            + 'diff: see the difference, keep hearing the same file &middot; space play &middot; click to seek &middot; '
+            + 'drag to loop, Esc clears &middot; arrows step &middot; ctrl or alt + wheel, or pinch, to zoom &middot; '
+            + 'click a plot below to seek there</div></div>'
             + f'<script type="application/json" id="cmp-data">{blob}</script><script>{js}</script>')
 
 

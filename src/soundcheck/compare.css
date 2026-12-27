@@ -1,5 +1,4 @@
 .cmp .bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 8px 44px}
-.cmp .bar .sep{width:10px}
 .cmp button{font:13px -apple-system,system-ui,sans-serif;padding:3px 10px;border:1px solid #bbb;border-radius:4px;background:#fff;cursor:pointer}
 .cmp button.on{background:#1f2328;color:#fff;border-color:#1f2328}
 .cmp button.play{min-width:40px}
@@ -21,3 +20,9 @@
 .cmp .help{font-size:12px;color:#57606a;margin:4px 0 0 44px}
 .plot a{position:relative;display:inline-block}
 .plot .ph{position:absolute;width:2px;margin-left:-1px;background:#e5194a;pointer-events:none;display:none}
+.cmp .views,.cmp .hears{display:flex;gap:6px;align-items:center}
+.cmp .hears{margin-left:14px}
+.cmp .hears .lab{font-size:13px;color:#57606a}
+.cmp button.hear::after{content:" \266A";color:#d97706}
+.cmp button.on.hear::after{color:#fbbf24}
+.cmp label.alt{font-size:13px;color:#57606a;margin-left:14px}

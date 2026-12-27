@@ -217,6 +217,6 @@ LUFS-style loudness match (today every script matches RMS, over the whole file o
 
 - dipstik `layers`: per-file spectrograms on one aligned, gain-matched grid and dB scale; changes images (adds / louder / same / quieter / lacks, nih-faust-jit names); residue audio (sample residual for renders, spectral lacks/adds otherwise); layers.json.
 - dipstik `plot changes` (07) and `--axes-dir` (pixel boxes of time axes).
-- run page Compare panel: one transport, 1-9 switch file at the same moment (sound and picture), drag to loop alternating with the first file, click to seek, changes mode with legend, residue sources, ctrl/alt+wheel zoom, playheads and click-to-seek on the PNG plots. Play copies are 24-bit in work/play/.
+- run page Compare panel: buttons a, b, ... (see and hear that file, switched at the same moment), diff (picture only, sound stays), hear what b lacks / adds; drag to loop alternating with the first file, click to seek, changes mode with legend, residue sources, ctrl/alt+wheel zoom, playheads and click-to-seek on the PNG plots. Play copies are 24-bit in work/play/.
 - Not done: opacity / wipe modes, linked zoom of the PNG plots, per-region re-alignment for long phrases.
 

@@ -1,4 +1,6 @@
-// soundcheck Compare panel: one transport for all files, picture and sound switch together.
+// soundcheck Compare panel. Two states: what you SEE (a file's spectrogram, or the diff of the
+// compared file against the first) and what you HEAR (a file, or a residue). Picking a file sets
+// both at the same moment; "diff" changes only the picture; a residue changes only the sound.
 // Data: #cmp-data (layers.json from dipstik + sources + plot axes), built by index.py.
 document.addEventListener('DOMContentLoaded', () => {   // the plots come after this script
   const D = JSON.parse(document.getElementById('cmp-data').textContent);
@@ -13,11 +15,18 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
     const el = new Audio(s.src); el.preload = 'auto';
     return { ...s, el, vol: s.gain_db == null ? 1 : Math.pow(10, (s.gain_db - gmax) / 20) };
   });
-  let cur = 0, lastOther = Math.min(1, D.files.length - 1), mode = 'spec', loop = null, playing = false, zoom = 1;
+  const fileSrc = fi => S.findIndex(s => !s.residue && s.file === fi);
+  const base = D.files[0].label;
 
-  const tOf = i => S[i].el.currentTime - S[i].lag;    // position in the first file's time
+  let hear = 0;                                          // index into S
+  let view = 'diff';                                     // 'diff' or a file index
+  let other = 1;                                         // the file compared with the first
+  let loop = null, playing = false, zoom = 1;
+
+  const tOf = i => S[i].el.currentTime - S[i].lag;      // position in the first file's time
   const fmt = t => t.toFixed(t < 10 ? 3 : 2);
   const hz = f => f >= 1000 ? (f / 1000).toFixed(2) + ' kHz' : Math.round(f) + ' Hz';
+  const kbd = k => `<kbd>${k}</kbd>`;
 
   function fade(el, to, done) {
     const from = el.volume, n = 6; let k = 0;
@@ -27,45 +36,82 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
     }, 3);
   }
 
-  function legend(fi) {
-    const f = D.files[fi], el = $('.legend', root);
-    if (!f || !f.change_shares || (mode !== 'changes' && !S[cur].residue)) { el.innerHTML = ''; return; }
+  // --- buttons: [a] [b] [ablate..] [diff b vs a]   hear [what b lacks] [what b adds]
+  const views = $('.views', root), hears = $('.hears', root);
+  views.innerHTML = D.files.map((f, i) => `<button class=file data-f=${i} title="see and hear ${f.label}">${i < 9 ? kbd(i + 1) : ''}${f.label}</button>`).join('')
+    + '<button class=diff title="see the difference; the sound stays"></button>';
+
+  function drawHears() {
+    const f = D.files[other], rs = S.map((s, i) => [s, i]).filter(([s]) => s.residue && s.file === other);
+    if (!rs.length) { hears.innerHTML = ''; return; }
+    const g = f.residue && f.residue.gain_db != null ? ` title="raised ${f.residue.gain_db >= 0 ? '+' : ''}${f.residue.gain_db} dB to be audible"` : '';
+    const name = n => n === 'residual' ? `${f.label} minus ${base}` : `what ${f.label} ${n}`;
+    hears.innerHTML = '<span class=lab>hear</span>' + rs.map(([s, i], k) =>
+      `<button class=res data-i=${i}${g}>${kbd(k === 0 ? 'l' : 'k')}${name(s.label.split(' ').pop())}</button>`).join('');
+  }
+
+  function legend() {
+    const el = $('.legend', root);
+    if (view !== 'diff') {
+      el.innerHTML = `<span class=meta>${D.files[view].label}: spectrogram, gain-matched to ${base}; 0 dB = loudest cell of ${base}, floor -${D.floor_db} dB</span>`;
+      return;
+    }
+    const f = D.files[other];
+    if (!f.change_shares) { el.innerHTML = ''; return; }
     const k = v => v >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v);
-    el.innerHTML = ['adds', 'louder', 'same', 'quieter', 'lacks'].map(c => {
+    el.innerHTML = `<span class=meta>${f.label} vs ${base}:</span>` + ['adds', 'louder', 'same', 'quieter', 'lacks'].map(c => {
       const s = f.change_shares[c] || { share: 0, band_hz: null };
       const band = s.band_hz ? ` <small>${k(s.band_hz[0])}-${k(s.band_hz[1])} Hz</small>` : '';
-      return `<span><i style="background:${D.colors[c]}"></i>${f.label} ${c} ${Math.round(100 * s.share)}%${band}</span>`;
-    }).join('') + `<span class=meta>vs ${D.base}; same = within &plusmn;${D.dead_db} dB</span>`;
+      return `<span><i style="background:${D.colors[c]}"></i>${c} ${Math.round(100 * s.share)}%${band}</span>`;
+    }).join('') + `<span class=meta>same = within &plusmn;${D.dead_db} dB</span>`;
   }
 
-  function picture() {
-    const s = S[cur], fi = s.file;
-    if (fi > 0) lastOther = fi;
-    const show = (mode === 'changes' || s.residue) ? 'chg-' + (fi > 0 ? fi : lastOther) : 'lay-' + fi;
+  function draw() {
+    const show = view === 'diff' ? 'chg-' + other : 'lay-' + view;
     $$('img', stage).forEach(im => im.classList.toggle('on', im.dataset.k === show));
-    $$('.src', root).forEach(b => b.classList.toggle('on', +b.dataset.i === cur));
-    $$('.mode', root).forEach(b => b.classList.toggle('on', b.dataset.m === mode));
-    legend(fi > 0 ? fi : lastOther);
+    const hf = S[hear].residue ? -1 : S[hear].file;
+    $$('.file', views).forEach(b => {
+      b.classList.toggle('on', +b.dataset.f === view);
+      b.classList.toggle('hear', +b.dataset.f === hf);
+    });
+    const d = $('.diff', views);
+    d.classList.toggle('on', view === 'diff');
+    d.innerHTML = `${kbd('d')}diff ${D.files[other].label} vs ${base}`;
+    drawHears();
+    $$('.res', hears).forEach(b => b.classList.toggle('hear', +b.dataset.i === hear));
+    legend();
   }
 
-  function select(i, tb) {
+  function setHear(i, tb) {
     if (i < 0 || i >= S.length) return;
-    const t = tb ?? tOf(cur), old = S[cur], n = S[i];
-    cur = i;
+    const t = tb ?? tOf(hear), old = S[hear], n = S[i];
+    hear = i;
     n.el.currentTime = Math.max(0, t + n.lag);
     if (playing && old !== n) {
       fade(old.el, 0, () => old.el.pause());
       n.el.volume = 0; n.el.play(); fade(n.el, n.vol);
     } else n.el.volume = n.vol;
-    picture();
   }
-  function play() { const s = S[cur]; s.el.volume = s.vol; s.el.play(); playing = true; $('.play', root).textContent = '\u275a\u275a'; }
-  function pause() { S.forEach(s => s.el.pause()); playing = false; $('.play', root).textContent = '\u25b6'; }
-  const seek = tb => { S[cur].el.currentTime = Math.max(0, tb + S[cur].lag); };
-  S.forEach((s, i) => s.el.addEventListener('ended', () => { if (i === cur && !loop) pause(); }));
+  function pickFile(fi, tb) {                  // see and hear this file
+    if (fi < 0 || fi >= D.files.length) return;
+    if (fi > 0) other = fi;
+    view = fi; setHear(fileSrc(fi), tb); draw();
+  }
+  function pickDiff() { view = 'diff'; draw(); }
+  function pickRes(i) { setHear(i); view = 'diff'; draw(); }
 
-  // loop alternation: the first file <-> the last other file picked
-  const partner = () => S.findIndex(s => !s.residue && s.file === (S[cur].file === 0 ? lastOther : 0));
+  function play() { const s = S[hear]; s.el.volume = s.vol; s.el.play(); playing = true; $('.play', root).textContent = '\u275a\u275a'; }
+  function pause() { S.forEach(s => s.el.pause()); playing = false; $('.play', root).textContent = '\u25b6'; }
+  const seek = tb => { S[hear].el.currentTime = Math.max(0, tb + S[hear].lag); };
+  S.forEach((s, i) => s.el.addEventListener('ended', () => { if (i === hear && !loop) pause(); }));
+
+  // end of a loop: switch between the first file and the compared one. The picture follows only
+  // when it shows a file, so a diff stays on screen while the sound alternates.
+  function alternate(tb) {
+    if (S[hear].residue) return seek(tb);
+    const fi = S[hear].file === 0 ? other : 0;
+    if (view === 'diff') { setHear(fileSrc(fi), tb); draw(); } else pickFile(fi, tb);
+  }
 
   // playheads on the dipstik PNGs (axes from --axes-dir)
   const plotLines = $$('.plot[data-png]').map(p => {
@@ -97,10 +143,10 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
   }
 
   function tick() {
-    const t = tOf(cur);
-    if (loop && playing && (t >= loop.b || S[cur].el.ended)) {
-      if ($('#cmp-alt').checked && !S[cur].residue) select(partner(), loop.a); else seek(loop.a);
-      if (S[cur].el.paused) S[cur].el.play();
+    const t = tOf(hear);
+    if (loop && playing && (t >= loop.b || S[hear].el.ended)) {
+      if ($('#cmp-alt').checked) alternate(loop.a); else seek(loop.a);
+      if (S[hear].el.paused) S[hear].el.play();
     }
     head.style.left = (100 * t / T) + '%';
     plotHeads(t);
@@ -128,10 +174,7 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
   function clearLoop() { loop = null; region.style.display = 'none'; }
   let drag = null;
   stage.addEventListener('mousedown', e => { drag = { x: e.clientX, t: xToT(e.clientX) }; e.preventDefault(); });
-  stage.addEventListener('mousemove', e => {
-    const t = xToT(e.clientX), f = yToF(e.clientY);
-    readout.textContent = `${fmt(t)} s \u00b7 ${hz(f)}`;
-  });
+  stage.addEventListener('mousemove', e => { readout.textContent = `${fmt(xToT(e.clientX))} s \u00b7 ${hz(yToF(e.clientY))}`; });
   window.addEventListener('mousemove', e => {
     if (!drag) return;
     if (Math.abs(e.clientX - drag.x) > 4) { drag.moved = true; const t = xToT(e.clientX); showRegion(Math.min(drag.t, t), Math.max(drag.t, t)); }
@@ -141,8 +184,8 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
     const d = drag; drag = null;
     if (d.moved) {
       const t = xToT(e.clientX); loop = { a: Math.min(d.t, t), b: Math.max(d.t, t) };
-      select(cur, loop.a); if (!playing) play();
-    } else seek(d.t);
+      seek(loop.a); if (!playing) play();
+    } else { clearLoop(); seek(d.t); }
   });
   wrap.addEventListener('wheel', e => {
     if (!(e.ctrlKey || e.altKey)) return;
@@ -159,25 +202,27 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
     const b = e.target.closest('button'); if (!b) return;
     b.blur();
     if (b.classList.contains('play')) playing ? pause() : play();
-    else if (b.classList.contains('src')) select(+b.dataset.i);
-    else if (b.classList.contains('mode')) { mode = b.dataset.m; picture(); }
-    else if (b.classList.contains('unloop')) clearLoop();
+    else if (b.classList.contains('file')) pickFile(+b.dataset.f);
+    else if (b.classList.contains('diff')) pickDiff();
+    else if (b.classList.contains('res')) pickRes(+b.dataset.i);
   });
   document.addEventListener('keydown', e => {
     if (e.target.matches?.('input[type=text], textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
-    const k = e.key;
-    if (k >= '1' && k <= '9') select(+k - 1);
+    const k = e.key, res = $$('.res', hears);
+    if (k >= '1' && k <= '9') pickFile(+k - 1);
+    else if (k === 'd') pickDiff();
+    else if (k === 'l' && res[0]) pickRes(+res[0].dataset.i);
+    else if (k === 'k' && res[1]) pickRes(+res[1].dataset.i);
     else if (k === ' ') playing ? pause() : play();
-    else if (k === 'c') { mode = 'changes'; picture(); }
-    else if (k === 's') { mode = 'spec'; picture(); }
     else if (k === 'a') $('#cmp-alt').checked = !$('#cmp-alt').checked;
     else if (k === 'Escape') clearLoop();
-    else if (k === 'ArrowLeft') seek(Math.max(0, tOf(cur) - 0.25));
-    else if (k === 'ArrowRight') seek(tOf(cur) + 0.25);
+    else if (k === 'ArrowLeft') seek(Math.max(0, tOf(hear) - 0.25));
+    else if (k === 'ArrowRight') seek(tOf(hear) + 0.25);
     else return;
     e.preventDefault();
   });
 
-  window.soundcheck = { sources: S, time: () => tOf(cur), current: () => S[cur].label, select, play, pause, seek };
-  ticks(); picture(); requestAnimationFrame(tick);
+  window.soundcheck = { sources: S, time: () => tOf(hear), hearing: () => S[hear].label,
+    seeing: () => view === 'diff' ? 'diff ' + D.files[other].label : D.files[view].label, pickFile, pickDiff, pickRes, play, pause, seek };
+  ticks(); draw(); requestAnimationFrame(tick);
 });
