@@ -1,6 +1,6 @@
-"""abk: A/B runs for instrument models.
+"""soundcheck: A/B runs for instrument models.
 
-Runs live in $AB_ROOT (default ~/work/dsp/runs)/<inst>/<YYYYMMDD-HHMM>-<feature>/.
+Runs live in $SOUNDCHECK_ROOT (default ~/work/dsp/runs)/<inst>/<YYYYMMDD-HHMM>-<feature>/.
 The top level of a run holds only reviewable files; intermediates go in work/.
 """
 import argparse
@@ -18,12 +18,12 @@ DEFAULT_ROLES = ["ref", "a", "b"]
 
 
 def die(msg):
-    print(f"abk: {msg}", file=sys.stderr)
+    print(f"soundcheck: {msg}", file=sys.stderr)
     raise SystemExit(2)
 
 
 def root():
-    return os.path.expanduser(os.environ.get("AB_ROOT", "~/work/dsp/runs"))
+    return os.path.expanduser(os.environ.get("SOUNDCHECK_ROOT", "~/work/dsp/runs"))
 
 
 def slug(s):
@@ -37,11 +37,11 @@ def git(*args, cwd=None):
 
 
 def instrument(flag):
-    inst = flag or os.environ.get("AB_INST")
+    inst = flag or os.environ.get("SOUNDCHECK_INST")
     if not inst:
         top = git("rev-parse", "--show-toplevel")
         inst = top and os.path.basename(top)
-    return slug(inst) if inst else die("no instrument: pass --inst or set AB_INST, or run inside the instrument's repo")
+    return slug(inst) if inst else die("no instrument: pass --inst or set SOUNDCHECK_INST, or run inside the instrument's repo")
 
 
 def git_info():
@@ -87,7 +87,7 @@ def runs_of(inst):
 def select(inst, sel):
     if not sel:
         latest = os.path.join(inst_dir(inst), "latest")
-        return os.path.realpath(latest) if os.path.exists(latest) else die(f"no runs for {inst}: start one with `abk new <feature>`")
+        return os.path.realpath(latest) if os.path.exists(latest) else die(f"no runs for {inst}: start one with `soundcheck new <feature>`")
     if os.path.isdir(sel) and os.path.isfile(meta_path(sel)):
         return os.path.realpath(sel)
     rs = runs_of(inst)
@@ -189,10 +189,10 @@ def cmd_ls(a):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="abk", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(prog="soundcheck", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--inst", help="instrument (default: $AB_INST or the git repo name)")
+    common.add_argument("--inst", help="instrument (default: $SOUNDCHECK_INST or the git repo name)")
     common.add_argument("--run", help="run name, name prefix, or feature substring (default: latest)")
 
     s = sub.add_parser("new", parents=[common], help="start a run")

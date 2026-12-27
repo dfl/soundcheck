@@ -1,12 +1,12 @@
 [project]
-name = "abkit"
+name = "soundcheck"
 version = "0.1.0"
 description = "A/B runs for instrument models: one place for renders, references, plots and metrics"
 requires-python = ">=3.11"
 dependencies = ["numpy", "scipy", "soundfile", "matplotlib"]
 
 [project.scripts]
-abk = "abkit.cli:main"
+soundcheck = "soundcheck.cli:main"
 
 [dependency-groups]
 dev = ["pytest"]

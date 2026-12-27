@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from abkit import cli
+from soundcheck import cli
 
 SR = 48000
 
@@ -14,8 +14,8 @@ SR = 48000
 @pytest.fixture
 def root(tmp_path, monkeypatch):
     r = tmp_path / "runs"
-    monkeypatch.setenv("AB_ROOT", str(r))
-    monkeypatch.delenv("AB_INST", raising=False)
+    monkeypatch.setenv("SOUNDCHECK_ROOT", str(r))
+    monkeypatch.delenv("SOUNDCHECK_INST", raising=False)
     return r
 
 
@@ -77,7 +77,7 @@ def test_feature_is_slugged(root, repo, capsys):
 def test_inst_flag_and_env_override_repo_name(root, repo, monkeypatch, capsys):
     run("new", "x", "--inst", "fujara")
     assert (root / "fujara" / "latest").exists()
-    monkeypatch.setenv("AB_INST", "tanpura")
+    monkeypatch.setenv("SOUNDCHECK_INST", "tanpura")
     run("new", "y")
     assert (root / "tanpura" / "latest").exists()
 
