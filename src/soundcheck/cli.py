@@ -239,6 +239,46 @@ def cmd_play(a):
     subprocess.run(cmd)
 
 
+def dipstik():
+    return os.path.expanduser(os.environ.get("SOUNDCHECK_DIPSTIK", "~/work/dsp/dipstik/dipstik.jl"))
+
+
+def ordered_roles(meta):
+    roles = list(meta["files"])
+    first = [r for r in ("ref", "a", "b") if r in roles]
+    return first + [r for r in roles if r not in first]
+
+
+def log_command(run, name, cmd, r):
+    logs = os.path.join(run, "work", "logs")
+    os.makedirs(logs, exist_ok=True)
+    with open(os.path.join(logs, f"{name}.log"), "a") as f:
+        f.write(f"$ {' '.join(cmd)}\n{r.stdout}{r.stderr}\n")
+    meta = load(run)
+    meta["commands"].append({"name": name, "cmd": cmd, "exit": r.returncode, "at": dt.datetime.now().isoformat()})
+    save(run, meta)
+
+
+def cmd_plot(a):
+    run = select(instrument(a.inst), a.run)
+    meta = load(run)
+    files = [os.path.join(run, f"{r}.wav") for r in ordered_roles(meta) if os.path.isfile(os.path.join(run, f"{r}.wav"))]
+    if not files:
+        die("no audio in the run: add files with `soundcheck add`")
+    cmd = ["julia", "--startup-file=no", dipstik(), "plot", a.only, f"--out-dir={run}", "--numbered", *files]
+    for k in ("win", "fmax", "floor", "f0", "len", "zoom", "channel"):
+        v = getattr(a, k)
+        if v is not None:
+            cmd.append(f"--{k}={v}")
+    if a.dry_run:
+        return print(" ".join(cmd))
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    log_command(run, "plot", cmd, r)
+    if r.returncode:
+        die(f"dipstik plot failed (exit {r.returncode}):\n{r.stderr}")
+    print(r.stdout, end="")
+
+
 def cmd_path(a):
     run = select(instrument(a.inst), a.run)
     if not a.kind:
@@ -293,6 +333,18 @@ def main(argv=None):
     s.add_argument("--len", type=float, help="seconds to play")
     s.add_argument("--dry-run", action="store_true", help="print the ffplay command")
     s.set_defaults(f=cmd_play)
+
+    s = sub.add_parser("plot", parents=[common], help="comparison plots of the run's files (dipstik plot), numbered PNGs at the top level")
+    s.add_argument("--only", default="stft,wave", help="kinds, comma-separated (default: stft,wave)")
+    s.add_argument("--win", help="STFT window ms (5-10 attacks, 20-30 fast notes, 60+ single partials)")
+    s.add_argument("--fmax", help="top of the linear STFT panel, Hz")
+    s.add_argument("--floor", help="dB range below each file's loudest bin")
+    s.add_argument("--f0", help="label the STFT axis in harmonics: HZ or HZ,HZ,... per file")
+    s.add_argument("--len", help="seconds from the start of each file")
+    s.add_argument("--zoom", help="wave: zoomed column LEN@T")
+    s.add_argument("--channel", help="left|right|mid|side for stereo files")
+    s.add_argument("--dry-run", action="store_true", help="print the dipstik command")
+    s.set_defaults(f=cmd_plot)
 
     s = sub.add_parser("path", parents=[common], help="print the run dir, or create and print work/<kind>")
     s.add_argument("kind", nargs="?")

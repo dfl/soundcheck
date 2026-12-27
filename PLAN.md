@@ -14,6 +14,11 @@ and the standalone repos (erhu, tanpura, berimbau, rangiin_re, triode-pod, korg,
 
 ## Design
 
+**Split (decided 2026-12-27):** soundcheck only orchestrates: run folders, naming, references,
+playback, calling tools, filing their output, index.html. All analysis and all plots live in
+dipstik (Julia). The checks stay light: `julia dipstik.jl x.wav ...` never loads the plotting
+library; plots go through `julia dipstik.jl plot <kind> ...`, which does.
+
 ### 1. One root, outside all repos
 
 ```
@@ -67,14 +72,14 @@ That kills names like `hebei_f12m_new2.wav`.
 
 ### 3. One CLI: `soundcheck`
 
-Own small repo `~/work/dsp/soundcheck` with its own uv venv (numpy, scipy, soundfile, matplotlib, librosa). `soundcheck` on PATH (installed with `uv tool install --editable .`; `ab` is taken by Apache Bench).
+Own small repo `~/work/dsp/soundcheck`, Python standard library plus ffmpeg/ffplay, no analysis code. `soundcheck` on PATH (installed with `uv tool install --editable .`; `ab` is taken by Apache Bench).
 
 | command | does |
 |---|---|
 | `soundcheck new <feature> [--inst erhu]` | makes the run dir, writes work/run.json (git sha, dirty), prints the path, updates `latest` |
 | `soundcheck add <file>[@t0] [--as ref\|a\|b\|<label>] [--len S]` | copies or cuts the file in (ffmpeg decode for mp3/opus, DSP.md rule 16), records source + offset |
 | `soundcheck render -- <cmd ... {out}>` | runs a renderer with `{out}` replaced by a path in the run, logs the command line |
-| `soundcheck plot [--win MS] [--fmax HZ] [--f0 HZ]` | makes the standard sheet (below) |
+| `soundcheck plot [--win MS] [--fmax HZ] [--f0 HZ]` | calls `dipstik plot` on the run's files in role order, writes the numbered PNGs at the top level |
 | `soundcheck dip` | dipstik health + partial decay + cepstral distance vs ref, about 6 in parallel, writes `work/dip/*.json` and `summary.md` |
 | `soundcheck listen` | builds `listen.wav` |
 | `soundcheck ref add <name> <file>` | register a standard reference for the instrument (see 3a) |
@@ -116,7 +121,7 @@ runs/fujara/refs/
 - `soundcheck play listen`: the A/B listening file.
 - `--dry-run` prints the command instead of playing.
 
-### 4. The comparison images
+### 4. The comparison images (drawn by `dipstik plot`)
 
 All plots share one time axis per row and one dB scale per figure. Real (ref) always first.
 
@@ -150,15 +155,15 @@ All plots: dpi and size fixed so they are readable when opened with Read, titles
 
 ## Integration with the existing tools
 
-soundcheck does not reimplement analysis. It owns the folder, the naming and the plots,
-and calls the existing tools on the run's files.
+soundcheck does not analyse or draw. It owns the folder and the naming, and calls dipstik
+and the other tools on the run's files.
 
 | tool | today (global CLAUDE.md / DSP.md) | with soundcheck |
 |---|---|---|
-| `stft_ab.py` | `stft_ab.py out.png real.wav@12.3 model.wav@0.5 --len 1.5 --win 30 --f0 98.2`, output path chosen by hand | its code moves into `soundcheck plot` (same look, same flags), writes `01-stft.png` at the top level; `stft_ab.py` stays as a shim for files outside a run |
-| dipstik | `julia dipstik.jl x.wav --json ...` by hand, results read from the terminal | `soundcheck dip [--freqs ...]` runs it on every role, about 6 in parallel; mono downmix in `work/analysis/` first (dipstik is mono only, the Fujara master is stereo); raw json in `work/dip/`; `summary.md` table: DC, peak, clipping, decay per partial, cepstral distance to ref, and the real-vs-real floor when a second take (`ref2`) is in the run |
+| `stft_ab.py` | `stft_ab.py out.png real.wav@12.3 model.wav@0.5 --len 1.5 --win 30 --f0 98.2`, output path chosen by hand | ported to `dipstik plot stft` (same look, same flags); `soundcheck plot` calls it and files `01-stft.png`; `stft_ab.py` stays as a shim calling dipstik |
+| dipstik | `julia dipstik.jl x.wav --json ...` by hand, results read from the terminal | `soundcheck dip [--freqs ...]` runs it on every role, about 6 in parallel (dipstik checks stereo per channel since e0034d0); raw json in `work/dip/`; `summary.md` table: DC, peak, clipping, decay per partial, cepstral distance to ref, and the real-vs-real floor when a second take (`ref2`) is in the run |
 | Basic Pitch, rangiin_re tools, one-off scripts | write wherever | `soundcheck exec -- <cmd> {ref} {a} {b} {work}`: placeholders become the run's paths, stdout/stderr go to `work/logs/`, the command line goes into run.json. `soundcheck render` is the same thing with `{out}` |
-| Python venv | borrowed from `rangiin_re/.venv` | soundcheck's own venv (numpy, scipy, soundfile, matplotlib, librosa) |
+| Python venv | borrowed from `rangiin_re/.venv` | not needed for A/B work: dipstik has its own Julia project (WAV, FFTW, CairoMakie) |
 
 Doc updates once `plot` and `dip` exist (build step 7), shown to the user before editing:
 - `~/.claude/CLAUDE.md`, DSP section: "Look first" points to `soundcheck plot`, "Then measure" to `soundcheck dip`, plus one line: every comparison starts with `soundcheck new <feature>`.
@@ -166,10 +171,11 @@ Doc updates once `plot` and `dip` exist (build step 7), shown to the user before
 
 ## Code to extract from rangiin_re/tools (survey 2026-12-27)
 
-Goes into `soundcheck/analysis.py` as plain functions (signal in, numbers out; no global SR,
-no hard-coded paths). Best version of each, by file:function:
+Ported to Julia in dipstik's `src/analysis.jl` as plain functions (signal in, numbers out; no
+global SR, no hard-coded paths), each with a test on a synthetic tone, checked against the Python
+original on one real file. Best version of each, by file:function:
 
-| soundcheck function | from | used by |
+| function | from | used by |
 |---|---|---|
 | `load_mono` (resample, pick channel) | `body_from_notes.mono` | everything |
 | `ltas`, `true_envelope` (dB, gated frames) | `true_env.py` (same as `cep_env.true_env`, which is in ln units) | ltas plot |
@@ -192,8 +198,8 @@ LUFS-style loudness match (today every script matches RMS, over the whole file o
 ## Build order (each step usable on its own)
 
 1. [done] soundcheck repo + venv, `soundcheck new` / `soundcheck add` / `soundcheck ls`, run.json. Tests on synthetic sines. [done] `ref`, `play`.
-2. `soundcheck plot`: stft (port of stft_ab.py) + wave stacked. Try on one real erhu run.
-3. `analysis.py` from the table above (tests on synthetic tones), then diff, ltas + true envelope, env per partial.
+2. [done] dipstik: own Julia project, `dipstik plot stft` (port of stft_ab.py) + `dipstik plot wave`; `soundcheck plot` calls them. Try on one real erhu run.
+3. dipstik `src/analysis.jl` from the table above, then `plot diff`, `plot ltas` (true envelope), `plot env` (per partial).
 4. residual mode with alignment + automatic mode choice.
 5. `soundcheck dip`, `soundcheck listen`, `soundcheck exec` / `render`.
 6. index.html per run and per instrument.

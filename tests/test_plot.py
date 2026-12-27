@@ -1,0 +1,58 @@
+import json
+import os
+import shutil
+
+import pytest
+
+from test_runs import repo, root, run, sine  # noqa: F401  (fixtures)
+
+
+@pytest.fixture
+def filled(root, repo, tmp_path, capsys):  # noqa: F811
+    run("new", "plots")
+    run("add", str(sine(tmp_path / "x.wav", 330)), "--as", "b")
+    run("add", str(sine(tmp_path / "r.wav", 220)), "--as", "ref")
+    run("add", str(sine(tmp_path / "a.wav", 220, dur=1.5)), "--as", "a")
+    run("add", str(sine(tmp_path / "n.wav", 220)), "--as", "ablate-noise0")
+    capsys.readouterr()
+    return (root / "erhu" / "latest").resolve()
+
+
+def dry(capsys, *args):
+    run("plot", "--dry-run", *args)
+    return capsys.readouterr().out.split()
+
+
+def test_plot_calls_dipstik_with_files_in_role_order(filled, capsys, monkeypatch):
+    monkeypatch.setenv("SOUNDCHECK_DIPSTIK", "/x/dipstik.jl")
+    cmd = dry(capsys)
+    assert cmd[:4] == ["julia", "--startup-file=no", "/x/dipstik.jl", "plot"]
+    assert cmd[4] == "stft,wave"
+    assert f"--out-dir={filled}" in cmd and "--numbered" in cmd
+    files = [c for c in cmd if c.endswith(".wav")]
+    assert [os.path.basename(f) for f in files] == ["ref.wav", "a.wav", "b.wav", "ablate-noise0.wav"]
+
+
+def test_plot_passes_options_through(filled, capsys):
+    cmd = dry(capsys, "--only", "wave", "--win", "10", "--f0", "220", "--zoom", "0.1@0.2", "--len", "1", "--channel", "left")
+    assert cmd[4] == "wave"
+    for flag in ["--win=10", "--f0=220", "--zoom=0.1@0.2", "--len=1", "--channel=left"]:
+        assert flag in cmd
+
+
+def test_plot_needs_audio(root, repo, capsys):  # noqa: F811
+    run("new", "empty")
+    with pytest.raises(SystemExit):
+        run("plot", "--dry-run")
+
+
+@pytest.mark.skipif(shutil.which("julia") is None or not os.path.isfile(os.path.expanduser("~/work/dsp/dipstik/src/plot.jl")),
+                    reason="needs julia and dipstik with plots")
+def test_plot_writes_numbered_pngs_and_logs(filled, capsys):
+    run("plot", "--only", "wave")
+    assert (filled / "02-wave.png").stat().st_size > 0
+    assert (filled / "work" / "logs" / "plot.log").exists()
+    meta = json.loads((filled / "work" / "run.json").read_text())
+    assert meta["commands"][-1]["cmd"][3] == "plot"
+    top = set(os.listdir(filled))
+    assert top <= {"02-wave.png", "notes.md", "ref.wav", "a.wav", "b.wav", "ablate-noise0.wav", "work"}
