@@ -22,7 +22,10 @@ a{{color:var(--accent)}}
 h1{{font-size:22px;margin:0 0 4px}} h2{{font-size:17px;margin:28px 0 8px;border-bottom:1px solid var(--line);padding-bottom:4px}}
 .meta{{color:var(--muted);font-size:13px}} .dirty{{color:#bf3989}}
 .players{{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:8px 18px}}
-.players div{{display:flex;align-items:center;gap:10px}} .players b{{min-width:110px}}
+.players label{{display:flex;flex-direction:column;gap:4px;font-size:13px}}
+details.sec>summary{{list-style:none;cursor:pointer}} details.sec>summary::-webkit-details-marker{{display:none}}
+details.sec>summary h2::before{{content:"\\25B8";display:inline-block;width:1em;color:var(--muted);transition:transform .12s}}
+details.sec[open]>summary h2::before{{transform:rotate(90deg)}}
 audio{{width:100%;height:32px}}
 .plot{{margin:14px 0}} .plot img{{max-width:100%;border:1px solid var(--line);background:#fff}} .plot a{{color:inherit}}
 table{{border-collapse:collapse;font-size:13px;margin:8px 0}} td,th{{border:1px solid var(--line);padding:3px 8px;text-align:left}}
@@ -155,6 +158,16 @@ def plot_axes(run):
     return out
 
 
+def section(name, title, body):
+    """A collapsible section; the page remembers which ones you folded."""
+    return f"<details class=sec data-sec={name} open><summary><h2>{title}</h2></summary>{body}</details>"
+
+
+SECTIONS_JS = ("<script>document.querySelectorAll('details.sec').forEach(d=>{const k='soundcheck-sec-'+d.dataset.sec;"
+               "if(localStorage.getItem(k)==='closed')d.open=false;"
+               "d.addEventListener('toggle',()=>localStorage.setItem(k,d.open?'open':'closed'))})</script>")
+
+
 def compare_section(run, axes):
     """The Compare panel: one transport, picture and sound switch together (needs dipstik layers)."""
     lay = load_json(os.path.join(run, "work", "layers", "layers.json"))
@@ -176,7 +189,7 @@ def compare_section(run, axes):
     data = {**lay, "sources": sources, "axes": axes}
     blob = json.dumps(data).replace("</", "<\\/")
     js = read(os.path.join(HERE, "compare.js"))
-    return ('<h2>Compare</h2><div id="compare" class=cmp><div class=bar>'
+    return ('<div id="compare" class=cmp><div class=bar>'
             + '<button class=play title="space">&#9654;</button><span class=views></span><span class=hears></span>'
             + '<button class=alt title="each pass of the loop switches between the two files (key: a)" hidden></button>'
             + '<span class=readout></span></div>'
@@ -200,19 +213,20 @@ def run_page(run):
              f"<p class=meta>{esc(meta['created'][:16].replace('T', ' '))} &middot; {git_line(meta)}</p>"]
     notes = read(os.path.join(run, "notes.md"))
     if re.sub(r"(?m)^(#.*|Observed differences.*|\s*-\s*)$", "", notes).strip():   # skip the untouched template
-        parts.append("<h2>Notes</h2>" + markdown(re.sub(r"\A#[^\n]*\n", "", notes)))
+        parts.append(section("notes", "Notes", markdown(re.sub(r"\A#[^\n]*\n", "", notes))))
     compare = compare_section(run, axes)
-    if players:
-        parts.append("<h2>Listen</h2><div class=players>" + "".join(
-            f'<div><b>{esc(r)}</b><audio controls preload=none src="{esc(play_copy(run, r))}"></audio></div>' for r in players) + "</div>")
+    if compare:
+        parts.append(section("compare", "Compare", compare))
+    elif players:   # the Compare panel plays every file; without it, plain players
+        parts.append(section("listen", "Listen", "<div class=players>" + "".join(
+            f'<label class=player><b>{esc(r)}</b><audio controls preload=none src="{esc(play_copy(run, r))}"></audio></label>'
+            for r in players) + "</div>"))
     if plots:
-        parts.append("<h2>Plots</h2>" + "".join(
-            f'<div class=plot{" data-png=" + chr(34) + esc(p) + chr(34) if compare and p in axes else ""}><a href="{esc(p)}"><img loading=lazy src="{esc(p)}" alt="{esc(p)}"></a></div>' for p in plots))
-    if players and compare:
-        parts.insert(next(i for i, x in enumerate(parts) if x.startswith("<h2>Listen")), compare)
+        parts.append(section("plots", "Plots", "".join(
+            f'<div class=plot{" data-png=" + chr(34) + esc(p) + chr(34) if compare and p in axes else ""}><a href="{esc(p)}"><img loading=lazy src="{esc(p)}" alt="{esc(p)}"></a></div>' for p in plots)))
     summary = read(os.path.join(run, "summary.md"))
     if summary.strip():
-        parts.append("<h2>Summary</h2>" + markdown(re.sub(r"\A#[^\n]*\n", "", summary)))
+        parts.append(section("summary", "Summary", markdown(re.sub(r"\A#[^\n]*\n", "", summary))))
     rows = []
     for r in roles:
         f = meta["files"].get(r, {})
@@ -224,6 +238,7 @@ def run_page(run):
                  + (f"<h3>Commands</h3><ul>{cmds}</ul>" if cmds else "")
                  + "<h3>work/</h3>" + work_links(run)
                  + f"<h3>work/run.json</h3><pre>{esc(json.dumps(meta, indent=2))}</pre></details>")
+    parts.append(SECTIONS_JS)
     with open(os.path.join(run, "index.html"), "w") as fh:
         fh.write("\n".join(parts))
 

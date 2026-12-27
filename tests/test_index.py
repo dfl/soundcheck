@@ -134,3 +134,24 @@ def test_play_copies_are_24_bit(filled, capsys):
     for r in ["ref", "a", "b"]:
         assert sf.info(str(filled / "work" / "play" / f"{r}.wav")).subtype == "PCM_24"
     assert 'src="work/play/a.wav"' in page(filled)
+
+
+def test_no_listen_section_when_compare_exists(filled, capsys):
+    fake_layers(filled)
+    run("index")
+    h = page(filled)
+    assert 'id="compare"' in h and "<h2>Listen</h2>" not in h
+
+
+def test_listen_labels_sit_above_players(filled, capsys):
+    run("index")
+    h = page(filled)
+    assert re.search(r"<label class=player><b>ref</b><audio", h)
+
+
+def test_sections_collapse(filled, capsys):
+    fake_layers(filled)
+    run("index")
+    h = page(filled)
+    for name, title in [("compare", "Compare"), ("plots", "Plots"), ("notes", "Notes"), ("summary", "Summary")]:
+        assert f'<details class=sec data-sec={name} open><summary><h2>{title}</h2></summary>' in h
