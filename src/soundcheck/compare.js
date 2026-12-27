@@ -59,10 +59,20 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
     const segs = ['lacks', 'quieter', 'same', 'louder', 'adds'].map(c => {
       const s = f.change_shares[c] || { share: 0, band_hz: null }, pct = Math.round(100 * s.share);
       const tip = `${MEANS[c](f.label)}: ${pct}% of the sound` + (s.band_hz ? `, mostly ${k(s.band_hz[0])} to ${k(s.band_hz[1])}` : '');
-      return `<span style="background:${D.colors[c]};flex-grow:${Math.max(s.share, 0.015)}" title="${tip}"></span>`;
+      return `<span style="background:${D.colors[c]};flex-grow:${Math.max(s.share, 0.015)}" data-tip="${tip}"></span>`;
     }).join('');
-    el.innerHTML = `<b>${base}</b><span class=keybar>${segs}</span><b>${f.label}</b>`;
+    el.innerHTML = `<b>${base}</b><span class=keybar>${segs}</span><b>${f.label}</b><span class=tip></span>`;
   }
+  // instant tooltip for the key segments (native titles take a second and are easy to miss)
+  const legendEl = $('.legend', root);
+  legendEl.addEventListener('mouseover', e => {
+    const seg = e.target.closest('[data-tip]'), tip = $('.tip', legendEl);
+    if (!seg || !tip) return;
+    tip.textContent = seg.dataset.tip;
+    tip.style.left = (seg.offsetLeft + seg.offsetWidth / 2) + 'px';
+    tip.classList.add('show');
+  });
+  legendEl.addEventListener('mouseout', e => { if (e.target.closest('[data-tip]')) $('.tip', legendEl)?.classList.remove('show'); });
 
   function draw() {
     const show = view === 'diff' ? 'chg-' + other : 'lay-' + view;
@@ -161,7 +171,7 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
     const st = steps.find(s => vis / s <= 12) || 300;
     const n = Math.floor(T / st);
     $('.ticks', stage).innerHTML = Array.from({ length: n + 1 }, (_, i) =>
-      `<span style="left:${100 * i * st / T}%">${+(i * st).toFixed(2)}</span>`).join('');
+      `<span style="left:${100 * i * st / T}%"${i === 0 ? ' class=first' : (T - i * st < st * 0.3 ? ' class=last' : '')}>${+(i * st).toFixed(2)}</span>`).join('');
   }
   const lo = Math.log10(D.f_min), hi = Math.log10(D.f_max);
   $('.fax', root).innerHTML = [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]
