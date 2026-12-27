@@ -6,7 +6,17 @@ import re
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
-from .runs import die, dipstik, ffmpeg_cut, instrument, load, log_command, ordered_roles, save, select
+from .runs import (
+    die,
+    dipstik,
+    ffmpeg_cut,
+    instrument,
+    load,
+    log_command,
+    ordered_roles,
+    save,
+    select,
+)
 
 DIP_WORKERS = 6  # Julia starts slowly; about 6 at once keeps the machine responsive
 
@@ -104,7 +114,7 @@ def measure(path):
     lufs = re.findall(r"I:\s+(-?[\d.]+|-inf) LUFS", r.stderr)
     rms = re.findall(r"RMS level dB:\s+(-?[\d.]+|-inf)", r.stderr)
     peak = re.findall(r"Peak level dB:\s+(-?[\d.]+|-inf)", r.stderr)
-    num = lambda v: float("-inf") if v == "-inf" else float(v)  # noqa: E731
+    num = lambda v: float("-inf") if v == "-inf" else float(v)
     pk = num(peak[-1]) if peak else 0.0
     if lufs and num(lufs[-1]) > -69.0:
         return num(lufs[-1]), pk, "LUFS"

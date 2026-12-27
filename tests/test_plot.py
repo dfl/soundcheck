@@ -3,7 +3,6 @@ import os
 import shutil
 
 import pytest
-
 from test_runs import repo, root, run, sine  # noqa: F401  (fixtures)
 
 

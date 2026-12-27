@@ -1,12 +1,10 @@
 import json
 import os
 import shutil
-import subprocess
 
 import numpy as np
 import pytest
 import soundfile as sf
-
 from test_runs import SR, repo, root, run, sine  # noqa: F401  (fixtures)
 
 HAVE_DIPSTIK = shutil.which("julia") is not None and os.path.isfile(os.path.expanduser("~/work/dsp/dipstik/dipstik.jl"))
@@ -94,7 +92,7 @@ def test_listen_concatenates_loudness_matched(root, repo, tmp_path, capsys):  # 
     assert abs(len(x) / sr - 2.5) < 0.05
     first = x[: int(0.9 * sr), 0]
     second = x[int(1.6 * sr): int(2.4 * sr), 0]
-    rms = lambda v: np.sqrt(np.mean(v**2))  # noqa: E731
+    rms = lambda v: np.sqrt(np.mean(v**2))
     assert abs(20 * np.log10(rms(second) / rms(first))) < 1.0   # matched within 1 dB
     assert np.abs(x).max() <= 10 ** (-1 / 20) + 1e-3             # at most -1 dBFS
     meta = json.loads((d / "work" / "run.json").read_text())
