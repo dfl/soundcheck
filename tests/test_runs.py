@@ -1,0 +1,167 @@
+import json
+import os
+import subprocess
+
+import numpy as np
+import pytest
+import soundfile as sf
+
+from abkit import cli
+
+SR = 48000
+
+
+@pytest.fixture
+def root(tmp_path, monkeypatch):
+    r = tmp_path / "runs"
+    monkeypatch.setenv("AB_ROOT", str(r))
+    monkeypatch.delenv("AB_INST", raising=False)
+    return r
+
+
+@pytest.fixture
+def repo(tmp_path, monkeypatch):
+    d = tmp_path / "erhu"
+    d.mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=d, check=True)
+    (d / "x.txt").write_text("x")
+    subprocess.run(["git", "add", "."], cwd=d, check=True)
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"], cwd=d, check=True)
+    monkeypatch.chdir(d)
+    return d
+
+
+def sine(path, f=440.0, dur=2.0, sr=SR):
+    t = np.arange(int(dur * sr)) / sr
+    x = 0.5 * np.sin(2 * np.pi * f * t)
+    x[int(1.0 * sr)] = 0.9  # marker sample at exactly 1.0 s
+    sf.write(path, x.astype(np.float32), sr, subtype="FLOAT")
+    return path
+
+
+def run(*args):
+    return cli.main(list(args))
+
+
+def test_new_makes_named_run_with_work_dir_and_latest(root, repo, capsys):
+    run("new", "bow-pressure")
+    out = capsys.readouterr().out.strip()
+    d = root / "erhu"
+    runs = [p for p in d.iterdir() if p.name != "latest"]
+    assert len(runs) == 1
+    name = runs[0].name
+    assert name.endswith("-bow-pressure")
+    assert len(name.split("-")[0]) == 8 and len(name.split("-")[1]) == 4
+    assert out == str(runs[0])
+    assert (d / "latest").resolve() == runs[0].resolve()
+    meta = json.loads((runs[0] / "work" / "run.json").read_text())
+    assert meta["inst"] == "erhu"
+    assert meta["feature"] == "bow-pressure"
+    assert len(meta["git"]["sha"]) == 40
+    assert meta["git"]["dirty"] is False
+    assert (runs[0] / "notes.md").exists()
+
+
+def test_new_records_dirty_tree(root, repo, capsys):
+    (repo / "x.txt").write_text("changed")
+    run("new", "dirty-one")
+    d = next(p for p in (root / "erhu").iterdir() if p.name.endswith("dirty-one"))
+    assert json.loads((d / "work" / "run.json").read_text())["git"]["dirty"] is True
+
+
+def test_feature_is_slugged(root, repo, capsys):
+    run("new", "Bow Pressure v2!")
+    assert any(p.name.endswith("-bow-pressure-v2") for p in (root / "erhu").iterdir())
+
+
+def test_inst_flag_and_env_override_repo_name(root, repo, monkeypatch, capsys):
+    run("new", "x", "--inst", "fujara")
+    assert (root / "fujara" / "latest").exists()
+    monkeypatch.setenv("AB_INST", "tanpura")
+    run("new", "y")
+    assert (root / "tanpura" / "latest").exists()
+
+
+def test_no_inst_outside_repo_is_an_error(root, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit):
+        run("new", "x")
+
+
+def test_add_cuts_at_t0_and_records_source(root, repo, tmp_path, capsys):
+    src = sine(tmp_path / "rec.wav")
+    run("new", "cut")
+    run("add", f"{src}@0.5", "--as", "ref", "--len", "1.0")
+    d = (root / "erhu" / "latest").resolve()
+    x, sr = sf.read(d / "ref.wav")
+    assert sr == SR
+    assert len(x) == SR
+    assert np.argmax(np.abs(x)) == SR // 2  # marker at 1.0 s lands at 0.5 s
+    meta = json.loads((d / "work" / "run.json").read_text())
+    f = meta["files"]["ref"]
+    assert f["t0"] == 0.5 and f["len"] == 1.0
+    assert f["source"] == str(src)
+    assert os.path.islink(d / "work" / "src" / "rec.wav")
+
+
+def test_add_whole_file_defaults_role_from_order(root, repo, tmp_path, capsys):
+    a = sine(tmp_path / "base.wav", 220)
+    b = sine(tmp_path / "cand.wav", 330)
+    run("new", "order")
+    run("add", str(a))
+    run("add", str(b))
+    d = (root / "erhu" / "latest").resolve()
+    assert (d / "a.wav").exists() and (d / "b.wav").exists()
+    assert len(sf.read(d / "a.wav")[0]) == 2 * SR
+
+
+def test_add_custom_label_and_rejects_bad_names(root, repo, tmp_path, capsys):
+    a = sine(tmp_path / "n.wav")
+    run("new", "labels")
+    run("add", str(a), "--as", "ablate-noise0")
+    assert ((root / "erhu" / "latest") / "ablate-noise0.wav").exists()
+    for bad in ["listen", "Bad Name", "../x", "work"]:
+        with pytest.raises(SystemExit):
+            run("add", str(a), "--as", bad)
+
+
+def test_add_refuses_to_overwrite_without_force(root, repo, tmp_path, capsys):
+    a = sine(tmp_path / "n.wav")
+    run("new", "ow")
+    run("add", str(a), "--as", "a")
+    with pytest.raises(SystemExit):
+        run("add", str(a), "--as", "a")
+    run("add", str(a), "--as", "a", "--force")
+
+
+def test_path_prints_run_and_work_kinds(root, repo, capsys):
+    run("new", "paths")
+    capsys.readouterr()
+    run("path")
+    d = capsys.readouterr().out.strip()
+    run("path", "work/analysis")
+    w = capsys.readouterr().out.strip()
+    assert w == os.path.join(d, "work", "analysis")
+    assert os.path.isdir(w)
+    with pytest.raises(SystemExit):
+        run("path", "plots")  # only work/<kind> may be requested
+
+
+def test_run_selector_by_feature(root, repo, capsys):
+    run("new", "first")
+    run("new", "second")
+    capsys.readouterr()
+    run("path", "--run", "first")
+    assert capsys.readouterr().out.strip().endswith("-first")
+
+
+def test_ls_lists_runs_newest_first_with_roles(root, repo, tmp_path, capsys):
+    a = sine(tmp_path / "n.wav")
+    run("new", "one")
+    run("new", "two")
+    run("add", str(a), "--as", "ref")
+    capsys.readouterr()
+    run("ls")
+    lines = capsys.readouterr().out.strip().splitlines()
+    assert lines[0].split()[0].endswith("-two") and "ref" in lines[0]
+    assert lines[1].split()[0].endswith("-one")
