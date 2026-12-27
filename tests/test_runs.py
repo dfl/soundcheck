@@ -165,3 +165,48 @@ def test_ls_lists_runs_newest_first_with_roles(root, repo, tmp_path, capsys):
     lines = capsys.readouterr().out.strip().splitlines()
     assert lines[0].split()[0].endswith("-two") and "ref" in lines[0]
     assert lines[1].split()[0].endswith("-one")
+
+
+def test_ref_add_links_original_and_decodes_once(root, repo, tmp_path, capsys):
+    src = sine(tmp_path / "master take.wav")
+    run("ref", "add", "master", str(src))
+    d = root / "erhu" / "refs"
+    assert os.path.islink(d / "master.src.wav")
+    assert os.path.realpath(d / "master.src.wav") == str(src)
+    x, sr = sf.read(d / "master.wav")
+    assert sr == SR and len(x) == 2 * SR
+    capsys.readouterr()
+    run("ref", "ls")
+    assert "master" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        run("ref", "add", "master", str(src))
+
+
+def test_add_accepts_registered_ref_name(root, repo, tmp_path, capsys):
+    src = sine(tmp_path / "m.wav")
+    run("ref", "add", "master", str(src))
+    run("new", "with-master")
+    run("add", "master@0.5", "--as", "ref", "--len", "1.0")
+    d = (root / "erhu" / "latest").resolve()
+    x, _ = sf.read(d / "ref.wav")
+    assert np.argmax(np.abs(x)) == SR // 2
+    f = json.loads((d / "work" / "run.json").read_text())["files"]["ref"]
+    assert f["refname"] == "master" and f["source"] == str(src)
+
+
+def test_play_dry_run_builds_ffplay_section(root, repo, tmp_path, capsys):
+    src = sine(tmp_path / "m.wav")
+    run("ref", "add", "master", str(src))
+    run("new", "p")
+    run("add", str(src), "--as", "b")
+    capsys.readouterr()
+    run("play", "master@12.3", "--len", "1.5", "--dry-run")
+    cmd = capsys.readouterr().out.split()
+    assert cmd[0] == "ffplay" and "-nodisp" in cmd and "-autoexit" in cmd
+    assert cmd[cmd.index("-ss") + 1] == "12.3" and cmd[cmd.index("-t") + 1] == "1.5"
+    assert cmd[-1] == str(root / "erhu" / "refs" / "master.wav")
+    run("play", "b", "--dry-run")
+    cmd = capsys.readouterr().out.split()
+    assert "-ss" not in cmd and cmd[-1].endswith("/b.wav")
+    with pytest.raises(SystemExit):
+        run("play", "nothing-here", "--dry-run")

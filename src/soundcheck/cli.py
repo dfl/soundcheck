@@ -2,19 +2,19 @@
 
 Runs live in $SOUNDCHECK_ROOT (default ~/work/dsp/runs)/<inst>/<YYYYMMDD-HHMM>-<feature>/.
 The top level of a run holds only reviewable files; intermediates go in work/.
+Standard references live in <inst>/refs/ and can be named anywhere a file is accepted.
 """
 import argparse
 import datetime as dt
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 
 ROLE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
-RESERVED = {"listen", "work", "index", "notes", "summary", "latest"}
-DEFAULT_ROLES = ["ref", "a", "b"]
+RESERVED = {"listen", "work", "index", "notes", "summary", "latest", "refs"}
+DEFAULT_ROLES = ["a", "b"]
 
 
 def die(msg):
@@ -28,7 +28,7 @@ def root():
 
 def slug(s):
     s = re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
-    return s or die("empty feature name")
+    return s or die("empty name")
 
 
 def git(*args, cwd=None):
@@ -60,6 +60,10 @@ def inst_dir(inst):
     return os.path.join(root(), inst)
 
 
+def refs_dir(inst):
+    return os.path.join(inst_dir(inst), "refs")
+
+
 def meta_path(run):
     return os.path.join(run, "work", "run.json")
 
@@ -80,7 +84,7 @@ def runs_of(inst):
     d = inst_dir(inst)
     if not os.path.isdir(d):
         return []
-    out = [os.path.join(d, n) for n in os.listdir(d) if os.path.isfile(meta_path(os.path.join(d, n))) and n != "latest"]
+    out = [os.path.join(d, n) for n in os.listdir(d) if n != "latest" and os.path.isfile(meta_path(os.path.join(d, n)))]
     return sorted(out, key=lambda r: load(r)["created"], reverse=True)
 
 
@@ -91,10 +95,53 @@ def select(inst, sel):
     if os.path.isdir(sel) and os.path.isfile(meta_path(sel)):
         return os.path.realpath(sel)
     rs = runs_of(inst)
-    hits = [r for r in rs if os.path.basename(r) == sel] or [r for r in rs if os.path.basename(r).startswith(sel)] or [r for r in rs if sel in load(r)["feature"]]
-    if not hits:
-        die(f"no run matching {sel!r} for {inst}")
-    return hits[0]
+    hits = (
+        [r for r in rs if os.path.basename(r) == sel]
+        or [r for r in rs if os.path.basename(r).startswith(sel)]
+        or [r for r in rs if sel in load(r)["feature"]]
+    )
+    return hits[0] if hits else die(f"no run matching {sel!r} for {inst}")
+
+
+def split_at(s):
+    path, at, t0 = s.rpartition("@")
+    if not at or not re.fullmatch(r"[0-9]*\.?[0-9]+", t0):
+        return s, 0.0
+    return path, float(t0)
+
+
+def ref_paths(inst, name):
+    """-> (decoded wav, original source) for a registered reference, or (None, None)."""
+    d = refs_dir(inst)
+    if not os.path.isdir(d):
+        return None, None
+    src = next((os.path.join(d, n) for n in sorted(os.listdir(d)) if n.startswith(name + ".src.")), None)
+    return (os.path.join(d, name + ".wav"), os.path.realpath(src)) if src else (None, None)
+
+
+def resolve(inst, s):
+    """path[@t0] or refname[@t0] -> (file to decode, t0, refname, original source)."""
+    name, t0 = split_at(s)
+    path = os.path.realpath(os.path.expanduser(name))
+    if os.path.isfile(path):
+        return path, t0, None, path
+    wav, orig = ref_paths(inst, name)
+    if wav:
+        return wav, t0, name, orig
+    die(f"no such file or registered reference: {name}")
+
+
+def ffmpeg_cut(src, out, t0=0.0, length=None):
+    # ffmpeg for every format: it trims mp3 encoder delay (DSP.md rule 16) and seeks sample-accurately after -i
+    cmd = ["ffmpeg", "-v", "error", "-y", "-i", src]
+    if t0:
+        cmd += ["-ss", f"{t0}"]
+    if length:
+        cmd += ["-t", f"{length}"]
+    cmd += ["-c:a", "pcm_f32le", out]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode:
+        die(f"ffmpeg failed on {src}:\n{r.stderr}")
 
 
 def cmd_new(a):
@@ -124,44 +171,72 @@ def cmd_new(a):
     print(d)
 
 
-def parse_src(s):
-    path, at, t0 = s.rpartition("@") if "@" in s else (s, "", "")
-    if at and not re.fullmatch(r"[0-9.]+", t0):
-        path, t0 = s, ""
-    path = os.path.realpath(os.path.expanduser(path))
-    if not os.path.isfile(path):
-        die(f"no such file: {path}")
-    return path, float(t0) if t0 else 0.0
-
-
 def cmd_add(a):
-    run = select(instrument(a.inst), a.run)
+    inst = instrument(a.inst)
+    run = select(inst, a.run)
     meta = load(run)
-    src, t0 = parse_src(a.file)
-    role = a.role or next((r for r in DEFAULT_ROLES[1:] if r not in meta["files"]), None) or die("a and b taken: pass --as <label>")
+    src, t0, refname, orig = resolve(inst, a.file)
+    role = a.role or next((r for r in DEFAULT_ROLES if r not in meta["files"]), None) or die("a and b taken: pass --as <label>")
     if not ROLE.fullmatch(role) or role in RESERVED:
         die(f"bad role {role!r}: lowercase letters, digits and dashes, not one of {sorted(RESERVED)}")
     out = os.path.join(run, f"{role}.wav")
     if os.path.exists(out) and not a.force:
         die(f"{role}.wav exists in {os.path.basename(run)} (use --force)")
-    # ffmpeg for every format: it trims mp3 encoder delay (DSP.md rule 16) and seeks sample-accurately after -i
-    cmd = ["ffmpeg", "-v", "error", "-y", "-i", src]
-    if t0:
-        cmd += ["-ss", f"{t0}"]
-    if a.len:
-        cmd += ["-t", f"{a.len}"]
-    cmd += ["-c:a", "pcm_f32le", out]
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    if r.returncode:
-        die(f"ffmpeg failed on {src}:\n{r.stderr}")
+    ffmpeg_cut(src, out, t0, a.len)
     srcdir = os.path.join(run, "work", "src")
     os.makedirs(srcdir, exist_ok=True)
-    link = os.path.join(srcdir, os.path.basename(src))
+    link = os.path.join(srcdir, os.path.basename(orig))
     if not os.path.lexists(link):
-        os.symlink(src, link)
-    meta["files"][role] = {"source": src, "t0": t0, "len": a.len, "added": dt.datetime.now().isoformat()}
+        os.symlink(orig, link)
+    meta["files"][role] = {"source": orig, "refname": refname, "t0": t0, "len": a.len, "added": dt.datetime.now().isoformat()}
     save(run, meta)
     print(out)
+
+
+def cmd_ref(a):
+    inst = instrument(a.inst)
+    d = refs_dir(inst)
+    if a.action == "ls":
+        for n in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            if ".src." in n:
+                print(f"{n.split('.src.')[0]:20s} {os.path.realpath(os.path.join(d, n))}")
+        return
+    if not a.name or not a.file:
+        die("usage: soundcheck ref add <name> <file>")
+    name = slug(a.name)
+    if ref_paths(inst, name)[0] and not a.force:
+        die(f"reference {name!r} exists for {inst} (use --force)")
+    src = os.path.realpath(os.path.expanduser(a.file))
+    if not os.path.isfile(src):
+        die(f"no such file: {src}")
+    os.makedirs(d, exist_ok=True)
+    for n in os.listdir(d):
+        if n.startswith(name + ".src."):
+            os.remove(os.path.join(d, n))
+    os.symlink(src, os.path.join(d, f"{name}.src{os.path.splitext(src)[1] or '.audio'}"))
+    ffmpeg_cut(src, os.path.join(d, f"{name}.wav"))
+    print(os.path.join(d, f"{name}.wav"))
+
+
+def cmd_play(a):
+    inst = instrument(a.inst)
+    name, t0 = split_at(a.what)
+    target = None
+    if ROLE.fullmatch(name):
+        latest = os.path.join(inst_dir(inst), "latest")
+        run = select(inst, a.run) if a.run or os.path.exists(latest) else None
+        cand = run and os.path.join(run, f"{name}.wav")
+        target = cand if cand and os.path.isfile(cand) else None
+    target = target or resolve(inst, a.what)[0]
+    cmd = ["ffplay", "-v", "error", "-nodisp", "-autoexit"]
+    if t0:
+        cmd += ["-ss", f"{t0:g}"]
+    if a.len:
+        cmd += ["-t", f"{a.len:g}"]
+    cmd.append(target)
+    if a.dry_run:
+        return print(" ".join(cmd))
+    subprocess.run(cmd)
 
 
 def cmd_path(a):
@@ -199,12 +274,25 @@ def main(argv=None):
     s.add_argument("feature")
     s.set_defaults(f=cmd_new)
 
-    s = sub.add_parser("add", parents=[common], help="copy or cut a file into the run")
-    s.add_argument("file", help="path[@t0 seconds]")
+    s = sub.add_parser("add", parents=[common], help="copy or cut a file or reference into the run")
+    s.add_argument("file", help="path[@t0] or registered reference[@t0]")
     s.add_argument("--as", dest="role", help="ref, a, b, or a label like ablate-noise0 (default: next of a, b)")
     s.add_argument("--len", type=float, help="seconds to keep from t0")
     s.add_argument("--force", action="store_true")
     s.set_defaults(f=cmd_add)
+
+    s = sub.add_parser("ref", parents=[common], help="standard references: ref add <name> <file>, ref ls")
+    s.add_argument("action", choices=["add", "ls"])
+    s.add_argument("name", nargs="?")
+    s.add_argument("file", nargs="?")
+    s.add_argument("--force", action="store_true")
+    s.set_defaults(f=cmd_ref)
+
+    s = sub.add_parser("play", parents=[common], help="play a role, reference or file, or a section: play master@12.3 --len 1.5")
+    s.add_argument("what", help="role (ref, a, b, listen, ...), registered reference, or path, with optional @t0")
+    s.add_argument("--len", type=float, help="seconds to play")
+    s.add_argument("--dry-run", action="store_true", help="print the ffplay command")
+    s.set_defaults(f=cmd_play)
 
     s = sub.add_parser("path", parents=[common], help="print the run dir, or create and print work/<kind>")
     s.add_argument("kind", nargs="?")
