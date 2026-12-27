@@ -186,6 +186,8 @@ def compare_section(run, axes):
         for r in (res or {}).get("files", []):
             sources.append({"label": f"{f['label']} {r['name']}", "src": f"work/layers/{r['file']}", "lag": 0,
                             "gain_db": None, "file": i, "residue": True, "boost_db": res.get("gain_db")})
+            if r.get("image"):
+                imgs.append(f'<img data-k="chg-{i}-{esc(r["name"])}" src="work/layers/{esc(r["image"])}" alt="{esc(r["name"])}">')
     data = {**lay, "sources": sources, "axes": axes}
     blob = json.dumps(data).replace("</", "<\\/")
     js = read(os.path.join(HERE, "compare.js"))

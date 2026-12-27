@@ -100,7 +100,7 @@ def fake_layers(d):
             "files": [{"label": "ref", "image": "ref.png", "lag_s": 0.0, "gain_db": 0.0, "changes": None, "residue": None},
                       {"label": "a", "image": "a.png", "lag_s": 0.01, "gain_db": -1.5, "changes": "changes-a.png",
                        "change_shares": {"adds": {"share": 0.2, "band_hz": [500, 4000]}},
-                       "residue": {"kind": "spectral", "gain_db": 12.0, "files": [{"name": "lacks", "file": "a-lacks.wav"}, {"name": "adds", "file": "a-adds.wav"}]}},
+                       "residue": {"kind": "spectral", "gain_db": 12.0, "files": [{"name": "lacks", "file": "a-lacks.wav", "image": "changes-a-lacks.png"}, {"name": "adds", "file": "a-adds.wav"}]}},
                       {"label": "b", "image": "b.png", "lag_s": 0.0, "gain_db": 0.5, "changes": "changes-b.png", "residue": None}]}
     (lay / "layers.json").write_text(json.dumps(meta))
     axes = d / "work" / "axes"
@@ -155,3 +155,9 @@ def test_sections_collapse(filled, capsys):
     h = page(filled)
     for name, title in [("compare", "Compare"), ("plots", "Plots"), ("notes", "Notes"), ("summary", "Summary")]:
         assert f'<details class=sec data-sec={name} open><summary><h2>{title}</h2></summary>' in h
+
+
+def test_residue_highlight_image_on_page(filled, capsys):
+    fake_layers(filled)
+    run("index")
+    assert 'data-k="chg-1-lacks" src="work/layers/changes-a-lacks.png"' in page(filled)

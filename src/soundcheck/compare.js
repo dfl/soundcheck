@@ -78,7 +78,10 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
   legendEl.addEventListener('mouseout', e => { if (e.target.closest('[data-tip]')) $('.tip', legendEl)?.classList.remove('show'); });
 
   function draw() {
-    const show = view === 'diff' ? 'chg-' + other : 'lay-' + view;
+    // hearing a residue: the diff with only what that residue contains kept bright
+    const res = S[hear].residue && S[hear].file === other ? S[hear].label.split(' ').pop() : null;
+    let show = view === 'diff' ? 'chg-' + other : 'lay-' + view;
+    if (view === 'diff' && res && $(`img[data-k="chg-${other}-${res}"]`, stage)) show += '-' + res;
     $$('img', stage).forEach(im => im.classList.toggle('on', im.dataset.k === show));
     const hf = S[hear].residue ? -1 : S[hear].file;
     $$('.file', views).forEach(b => {
