@@ -136,23 +136,38 @@ def cmd_plot(a):
     files = [os.path.join(run, f"{r}.wav") for r in ordered_roles(meta) if os.path.isfile(os.path.join(run, f"{r}.wav"))]
     if not files:
         die("no audio in the run: add files with `soundcheck add`")
-    renders_only = len(files) > 1 and "ref" not in meta["files"]   # same score, so a sample-by-sample residual means something
-    kinds = a.only or ",".join(["stft", "wave"] + (["diff", "ltas"] if len(files) > 1 else []) + (["env"] if a.f0 else [])
-                               + (["residual"] if renders_only else []))
-    cmd = ["julia", "--startup-file=no", dipstik(), "plot", kinds, f"--out-dir={run}", "--numbered", *files]
+    several = len(files) > 1
+    renders_only = several and "ref" not in meta["files"]   # same score, so a sample-by-sample residual means something
+    kinds = a.only or ",".join(["stft", "wave"] + (["diff", "ltas"] if several else []) + (["env"] if a.f0 else [])
+                               + (["residual"] if renders_only else []) + (["changes"] if several else []))
+    jl = ["julia", "--startup-file=no", dipstik()]
+    cmd = [*jl, "plot", kinds, f"--out-dir={run}", "--numbered", f"--axes-dir={os.path.join(run, 'work', 'axes')}", *files]
     for k in ("win", "fmax", "floor", "f0", "len", "zoom", "channel", "range", "nh"):
         v = getattr(a, k)
         if v is not None:
             cmd.append(f"--{k}={v}")
     if a.no_align:
         cmd.append("--no-align")
+    # layers: the registered images and residue audio behind the run page's Compare panel
+    layers = None
+    if several and not a.only:
+        layers = [*jl, "layers", f"--out-dir={os.path.join(run, 'work', 'layers')}", *files]
+        layers += [f"--{k}={getattr(a, k)}" for k in ("win", "floor", "channel", "len") if getattr(a, k) is not None]
     if a.dry_run:
-        return print(" ".join(cmd))
-    r = subprocess.run(cmd, capture_output=True, text=True, check=False)
-    log_command(run, "plot", cmd, r)
-    if r.returncode:
-        die(f"dipstik plot failed (exit {r.returncode}):\n{r.stderr}")
-    print(r.stdout, end="")
+        print(" ".join(cmd))
+        return layers and print(" ".join(layers))
+    procs = [(name, c, subprocess.Popen(c, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True))
+             for name, c in (("plot", cmd), ("layers", layers)) if c]
+    failed = []
+    for name, c, p in procs:
+        out, err = p.communicate()
+        log_command(run, name, c, subprocess.CompletedProcess(c, p.returncode, out, err))
+        if p.returncode:
+            failed.append(f"dipstik {name} failed (exit {p.returncode}):\n{err}")
+        elif name == "plot":
+            print(out, end="")
+    if failed:
+        die("\n".join(failed))
 
 
 REFRESH = {"new", "add", "plot", "dip", "listen", "exec", "render"}

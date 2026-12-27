@@ -34,7 +34,7 @@ def out_of(capsys, *args):
 # --- plot defaults: residual only for renders without a recording ---
 
 def test_plot_adds_residual_for_renders_without_ref(renders, capsys):
-    assert out_of(capsys, "plot", "--dry-run").split()[4] == "stft,wave,diff,ltas,residual"
+    assert out_of(capsys, "plot", "--dry-run").split()[4] == "stft,wave,diff,ltas,residual,changes"
 
 
 def test_plot_no_residual_with_ref(with_ref, capsys):

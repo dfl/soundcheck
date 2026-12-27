@@ -22,11 +22,16 @@ def dry(capsys, *args):
     return capsys.readouterr().out.split()
 
 
+def dry_lines(capsys, *args):
+    run("plot", "--dry-run", *args)
+    return [line.split() for line in capsys.readouterr().out.strip().splitlines()]
+
+
 def test_plot_calls_dipstik_with_files_in_role_order(filled, capsys, monkeypatch):
     monkeypatch.setenv("SOUNDCHECK_DIPSTIK", "/x/dipstik.jl")
-    cmd = dry(capsys)
+    cmd = dry_lines(capsys)[0]
     assert cmd[:4] == ["julia", "--startup-file=no", "/x/dipstik.jl", "plot"]
-    assert cmd[4] == "stft,wave,diff,ltas"
+    assert cmd[4] == "stft,wave,diff,ltas,changes"
     assert f"--out-dir={filled}" in cmd and "--numbered" in cmd
     files = [c for c in cmd if c.endswith(".wav")]
     assert [os.path.basename(f) for f in files] == ["ref.wav", "a.wav", "b.wav", "ablate-noise0.wav"]
@@ -46,8 +51,29 @@ def test_plot_default_kinds_follow_the_run(root, repo, tmp_path, capsys):  # noq
     assert dry(capsys)[4] == "stft,wave"
     run("add", str(sine(tmp_path / "a.wav", 220)), "--as", "a")
     capsys.readouterr()
-    assert dry(capsys)[4] == "stft,wave,diff,ltas"
-    assert dry(capsys, "--f0", "220")[4] == "stft,wave,diff,ltas,env"
+    assert dry(capsys)[4] == "stft,wave,diff,ltas,changes"
+    assert dry(capsys, "--f0", "220")[4] == "stft,wave,diff,ltas,env,changes"
+
+
+def test_plot_writes_axes_and_runs_layers(filled, capsys):
+    plot, layers = dry_lines(capsys)
+    assert f"--axes-dir={filled}/work/axes" in plot
+    assert layers[3] == "layers" and f"--out-dir={filled}/work/layers" in layers
+    assert [os.path.basename(c) for c in layers if c.endswith(".wav")] == ["ref.wav", "a.wav", "b.wav", "ablate-noise0.wav"]
+
+
+def test_plot_layers_get_window_floor_channel_len(filled, capsys):
+    _, layers = dry_lines(capsys, "--win", "10", "--floor", "70", "--channel", "left", "--len", "1")
+    for flag in ["--win=10", "--floor=70", "--channel=left", "--len=1"]:
+        assert flag in layers
+
+
+def test_plot_no_layers_for_one_file_or_only(root, repo, tmp_path, filled, capsys):  # noqa: F811
+    assert len(dry_lines(capsys, "--only", "wave")) == 1
+    run("new", "single")
+    run("add", str(sine(tmp_path / "s.wav", 220)), "--as", "ref")
+    capsys.readouterr()
+    assert len(dry_lines(capsys)) == 1
 
 
 def test_plot_passes_diff_and_env_options(filled, capsys):

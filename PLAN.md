@@ -202,8 +202,8 @@ LUFS-style loudness match (today every script matches RMS, over the whole file o
 3. [done] dipstik `src/analysis.jl` (stft, ltas, true envelope, alignment, harmonic tracks, decay rates) and `plot diff`, `plot ltas`, `plot env`. Still to port for checks: flux onsets + onset matching, peak-to-floor, noise floor per band, cents track + pitch wobble, refine_f0, min_phase_ir.
 4. [done] residual mode (dipstik `plot residual`, `residual_stats`); soundcheck adds it when the run has renders and no `ref`.
 5. [done] `soundcheck dip` (6 parallel, summary.md, distance to ref or the first file), `listen` (LUFS match, RMS for short clips, peak <= -1 dBFS), `exec` / `render`.
-6. index.html per run and per instrument.
-7. DSP.md update, stft_ab.py shim, `--out` in the renderers.
+6. [done] index.html per run and per instrument.
+7. [done] DSP.md update, stft_ab.py shim, `--out` in the renderers.
 8. Inventory of old dirs, then import / delete with approval.
 9. `soundcheck gc` / `soundcheck star`, optional hook.
 
@@ -212,3 +212,11 @@ LUFS-style loudness match (today every script matches RMS, over the whole file o
 - Root: `~/work/dsp/runs/` (override with `$SOUNDCHECK_ROOT`).
 - References: cut clips are copied into the run; whole recordings are symlinked in `work/src/`.
 - `soundcheck gc` retention: unstarred runs 30 days, `_scratch` 3 days.
+
+## Audiovisual diff (done 2026-12-27)
+
+- dipstik `layers`: per-file spectrograms on one aligned, gain-matched grid and dB scale; changes images (adds / louder / same / quieter / lacks, nih-faust-jit names); residue audio (sample residual for renders, spectral lacks/adds otherwise); layers.json.
+- dipstik `plot changes` (07) and `--axes-dir` (pixel boxes of time axes).
+- run page Compare panel: one transport, 1-9 switch file at the same moment (sound and picture), drag to loop alternating with the first file, click to seek, changes mode with legend, residue sources, ctrl/alt+wheel zoom, playheads and click-to-seek on the PNG plots. Play copies are 24-bit in work/play/.
+- Not done: opacity / wipe modes, linked zoom of the PNG plots, per-region re-alignment for long phrases.
+

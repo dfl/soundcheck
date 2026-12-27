@@ -7,6 +7,7 @@ import html
 import json
 import os
 import re
+import subprocess
 
 from .runs import inst_dir, load, ordered_roles, runs_of
 
@@ -105,25 +106,101 @@ def work_links(run):
     return "<ul>" + "".join(items) + "</ul>" if items else "<p>nothing yet</p>"
 
 
+HERE = os.path.dirname(__file__)
+
+
+def play_copy(run, name):
+    """24-bit copy for the browser (float32 WAV playback is unreliable); falls back to the original."""
+    src = os.path.join(run, f"{name}.wav")
+    dst = os.path.join(run, "work", "play", f"{name}.wav")
+    if not os.path.isfile(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-c:a", "pcm_s24le", dst], check=False)
+    return f"work/play/{name}.wav" if os.path.isfile(dst) else f"{name}.wav"
+
+
+def load_json(path):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def plot_axes(run):
+    d = os.path.join(run, "work", "axes")
+    out = {}
+    if os.path.isdir(d):
+        for n in os.listdir(d):
+            j = load_json(os.path.join(d, n))
+            if j and "image" in j:
+                out[j["image"]] = j
+    return out
+
+
+def compare_section(run, axes):
+    """The Compare panel: one transport, picture and sound switch together (needs dipstik layers)."""
+    lay = load_json(os.path.join(run, "work", "layers", "layers.json"))
+    if not lay or len(lay.get("files", [])) < 2:
+        return ""
+    sources, srcs_html, res_html, imgs = [], [], [], []
+    for i, f in enumerate(lay["files"]):
+        lab = f["label"]
+        src = play_copy(run, lab) if os.path.isfile(os.path.join(run, f"{lab}.wav")) else f"{lab}.wav"
+        sources.append({"label": lab, "src": src, "lag": f["lag_s"], "gain_db": f["gain_db"], "file": i, "residue": False})
+        imgs.append(f'<img data-k="lay-{i}" src="work/layers/{esc(f["image"])}" alt="{esc(lab)}">')
+        if f.get("changes"):
+            imgs.append(f'<img data-k="chg-{i}" src="work/layers/{esc(f["changes"])}" alt="changes {esc(lab)}">')
+    for i, f in enumerate(lay["files"]):
+        res = f.get("residue")
+        for r in (res or {}).get("files", []):
+            sources.append({"label": f"{f['label']} {r['name']}", "src": f"work/layers/{r['file']}", "lag": 0,
+                            "gain_db": None, "file": i, "residue": True, "boost_db": res.get("gain_db")})
+    for i, so in enumerate(sources):
+        key = f"<kbd>{i + 1}</kbd>" if i < 9 else ""
+        title = f' title="residue, boosted {so["boost_db"]:+.1f} dB"' if so["residue"] and so.get("boost_db") is not None else ""
+        (res_html if so["residue"] else srcs_html).append(f'<button class=src data-i={i}{title}>{key}{esc(so["label"])}</button>')
+    data = {**lay, "sources": sources, "axes": axes}
+    blob = json.dumps(data).replace("</", "<\\/")
+    js = read(os.path.join(HERE, "compare.js"))
+    return ('<h2>Compare</h2><div id="compare" class=cmp><div class=bar><button class=play title="space">&#9654;</button>'
+            + "".join(srcs_html) + "<span class=sep></span>"
+            + '<button class=mode data-m=spec title="s">spectrogram</button><button class=mode data-m=changes title="c">changes</button>'
+            + ("<span class=sep></span>residue: " + "".join(res_html) if res_html else "")
+            + '<span class=sep></span><label title="a"><input type=checkbox id=cmp-alt checked> alternate in loop</label>'
+            + '<button class=unloop title="Esc">clear loop</button><span class=readout></span></div>'
+            + '<div class=view><div class=fax></div><div class=stage-wrap><div class=stage>' + "".join(imgs)
+            + '<div class=region></div><div class=playhead></div><div class=ticks></div></div></div></div>'
+            + '<div class=legend></div><div class=help>1-9 switch file at the same moment (sound and picture) &middot; space play &middot; '
+            + 'click to seek, drag to loop (alternates with the first file) &middot; s / c spectrogram / changes &middot; '
+            + 'arrows step &middot; ctrl or alt + wheel, or pinch, to zoom &middot; click a plot below to seek there</div></div>'
+            + f'<script type="application/json" id="cmp-data">{blob}</script><script>{js}</script>')
+
+
 def run_page(run):
     meta = load(run)
     name = os.path.basename(run)
     roles = [r for r in ordered_roles(meta) if os.path.isfile(os.path.join(run, f"{r}.wav"))]
     players = (["listen"] if os.path.isfile(os.path.join(run, "listen.wav")) else []) + roles
     plots = sorted(n for n in os.listdir(run) if re.fullmatch(r"\d\d-[a-z0-9-]+\.png", n))
-    parts = [f"<!doctype html><meta charset=utf-8><title>{esc(meta['inst'])}: {esc(meta['feature'])}</title><style>{CSS}</style>",
+    axes = plot_axes(run)
+    css = CSS + read(os.path.join(HERE, "compare.css"))
+    parts = [f"<!doctype html><meta charset=utf-8><title>{esc(meta['inst'])}: {esc(meta['feature'])}</title><style>{css}</style>",
              f'<p class=meta><a href="../index.html">{esc(meta["inst"])}</a> / {esc(name)}</p>',
              f"<h1>{esc(meta['inst'])}: {esc(meta['feature'])}</h1>",
              f"<p class=meta>{esc(meta['created'][:16].replace('T', ' '))} &middot; {git_line(meta)}</p>"]
     notes = read(os.path.join(run, "notes.md"))
     if re.sub(r"(?m)^(#.*|Observed differences.*|\s*-\s*)$", "", notes).strip():   # skip the untouched template
         parts.append("<h2>Notes</h2>" + markdown(re.sub(r"\A#[^\n]*\n", "", notes)))
+    compare = compare_section(run, axes)
     if players:
         parts.append("<h2>Listen</h2><div class=players>" + "".join(
-            f'<div><b>{esc(r)}</b><audio controls preload=none src="{esc(r)}.wav"></audio></div>' for r in players) + "</div>")
+            f'<div><b>{esc(r)}</b><audio controls preload=none src="{esc(play_copy(run, r))}"></audio></div>' for r in players) + "</div>")
     if plots:
         parts.append("<h2>Plots</h2>" + "".join(
-            f'<div class=plot><a href="{esc(p)}"><img loading=lazy src="{esc(p)}" alt="{esc(p)}"></a></div>' for p in plots))
+            f'<div class=plot{" data-png=" + chr(34) + esc(p) + chr(34) if compare and p in axes else ""}><a href="{esc(p)}"><img loading=lazy src="{esc(p)}" alt="{esc(p)}"></a></div>' for p in plots))
+    if players and compare:
+        parts.insert(next(i for i, x in enumerate(parts) if x.startswith("<h2>Listen")), compare)
     summary = read(os.path.join(run, "summary.md"))
     if summary.strip():
         parts.append("<h2>Summary</h2>" + markdown(re.sub(r"\A#[^\n]*\n", "", summary)))
