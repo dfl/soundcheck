@@ -80,3 +80,7 @@ Runs go to `$SOUNDCHECK_ROOT`, default `~/work/dsp/runs`.
 ```bash
 uv run pytest
 ```
+
+## License
+
+MIT

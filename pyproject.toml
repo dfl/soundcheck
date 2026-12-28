@@ -3,6 +3,7 @@ name = "soundcheck"
 version = "0.1.0"
 description = "A/B runs for instrument models: one place for renders, references, plots and metrics"
 requires-python = ">=3.11"
+license = "MIT"
 dependencies = ["numpy", "scipy", "soundfile", "matplotlib"]
 
 [project.scripts]
