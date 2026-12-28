@@ -28,9 +28,13 @@ soundcheck open                                # the page
 
 - **ref | ◧ | a**: see and hear that file; they switch at the same moment, so tapping
   between them is a blink comparison. ◧ is a wipe: drag the divider.
+
+  ![Wipe: ref left, a right](docs/wipe.png)
 - **a − ref**: where a has more (orange) or less (blue) than the reference, cell by cell,
   aligned and level-matched. Inside it, **− ± +** play what a lacks, both, or what a adds,
   and light up only that part of the picture.
+
+  ![+ : only what a adds](docs/adds.png)
 - Drag on the picture to loop a region; click a plot below to seek there.
 - Fill = what you see, blue underline = what you hear. Keys are in the tooltips.
 
