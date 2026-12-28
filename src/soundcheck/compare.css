@@ -30,3 +30,10 @@
 .cmp .legend .tip{position:absolute;bottom:22px;white-space:nowrap;background:var(--on);color:var(--onfg);font-size:12px;padding:4px 8px;border-radius:4px;pointer-events:none;opacity:0;transition:opacity .08s}
 .cmp .legend .tip.show{opacity:1}
 .cmp .ticks span.last{transform:translateX(-100%)}
+.cmp .hears .lab{color:var(--muted);font-size:15px}
+.cmp .seg{display:inline-flex}
+.cmp .seg button{border-radius:0;margin-left:-1px}
+.cmp .seg button:first-child{border-radius:4px 0 0 4px;margin-left:0}
+.cmp .seg button:last-child{border-radius:0 4px 4px 0}
+.cmp .seg button.hear{background:var(--on);color:var(--onfg);border-color:var(--on)}
+.cmp .seg button.hear::after{content:none}

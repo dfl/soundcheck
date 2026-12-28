@@ -40,13 +40,17 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
   views.innerHTML = D.files.map((f, i) => `<button class=file data-f=${i} title="see and hear ${f.label} (key ${i + 1})">${f.label}</button>`).join('')
     + '<button class=diff title="see the difference; the sound stays (key d)"></button>';
 
+  // residue selector: [- b | both | + b], or one button for a sample residual
   function drawHears() {
-    const f = D.files[other], rs = S.map((s, i) => [s, i]).filter(([s]) => s.residue && s.file === other);
-    if (!rs.length) { hears.innerHTML = ''; return; }
+    const f = D.files[other], idx = n => S.findIndex(s => s.residue && s.file === other && s.label.endsWith(' ' + n));
     const g = f.residue && f.residue.gain_db != null ? `, raised ${f.residue.gain_db >= 0 ? '+' : ''}${f.residue.gain_db} dB to be audible` : '';
-    const name = n => n === 'residual' ? `${f.label} minus ${base}` : `what ${f.label} ${n}`;
-    hears.innerHTML = rs.map(([s, i], k) =>
-      `<button class=res data-i=${i} title="listen only${g} (key ${k === 0 ? 'l' : 'k'})">&#9835; ${name(s.label.split(' ').pop())}</button>`).join('');
+    const opts = [['lacks', '\u2212', `hear the negative part of ${f.label} \u2212 ${base}: what ${f.label} lacks (key l)`],
+                  ['both', '\u00b1', 'hear both parts (key b)'],
+                  ['adds', '+', `hear the positive part of ${f.label} \u2212 ${base}: what ${f.label} adds (key k)`],
+                  ['residual', `${f.label} \u2212 ${base}`, `hear ${f.label} minus ${base}, sample by sample (key l)`]]
+      .map(([n, lab, tip]) => [idx(n), lab, tip]).filter(([i]) => i >= 0);
+    hears.innerHTML = opts.length ? '<span class=lab>&#9835;</span><span class=seg>' + opts.map(([i, lab, tip]) =>
+      `<button class=res data-i=${i} title="${tip}${g}">${lab}</button>`).join('') + '</span>' : '';
   }
 
   // key: one bar, a's side to b's side, each segment as wide as its share; details on hover
@@ -90,7 +94,7 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
     });
     const d = $('.diff', views);
     d.classList.toggle('on', view === 'diff');
-    d.textContent = `diff ${D.files[other].label} vs ${base}`;
+    d.textContent = `${D.files[other].label} \u2212 ${base}`;
     const ab = $('.alt', root);
     ab.hidden = !loop;
     ab.classList.toggle('on', alt);
@@ -231,7 +235,8 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
     if (k >= '1' && k <= '9') pickFile(+k - 1);
     else if (k === 'd') pickDiff();
     else if (k === 'l' && res[0]) pickRes(+res[0].dataset.i);
-    else if (k === 'k' && res[1]) pickRes(+res[1].dataset.i);
+    else if (k === 'b' && res.length === 3) pickRes(+res[1].dataset.i);
+    else if (k === 'k' && res.length) pickRes(+res[res.length - 1].dataset.i);
     else if (k === ' ') playing ? pause() : play();
     else if (k === 'a' && loop) { alt = !alt; draw(); }
     else if (k === 'Escape') clearLoop();
