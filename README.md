@@ -1,6 +1,6 @@
 # soundcheck
 
-**diff for audio.**
+**diff for audio: A/B comparisons for DSP workflows.**
 
 ![Compare panel](docs/compare.png)
 

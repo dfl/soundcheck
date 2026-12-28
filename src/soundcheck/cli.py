@@ -1,4 +1,4 @@
-"""soundcheck: diff for audio. A/B comparison runs you can see and hear.
+"""soundcheck: diff for audio. A/B comparisons for DSP workflows.
 
 Runs live in $SOUNDCHECK_ROOT (default ~/work/dsp/runs)/<inst>/<YYYYMMDD-HHMM>-<feature>/.
 The top level of a run holds only reviewable files; intermediates go in work/.
