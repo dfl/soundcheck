@@ -24,7 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
   let loop = null, alt = false, playing = false, zoom = 1, wipeX = 50;
   const handle = document.createElement('div');
   handle.className = 'wipe-handle'; handle.title = `drag: ${base} on the left, the other file on the right`;
-  handle.innerHTML = '<i></i><b></b>';
+  handle.innerHTML = '<i></i><b></b><span class=la></span><span class=lb></span>';
 
   const tOf = i => S[i].el.currentTime - S[i].lag;      // position in the first file's time
   const fmt = t => t.toFixed(t < 10 ? 3 : 2);
@@ -44,7 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
   const fileBtn = i => `<button class=file data-f=${i} title="see and hear ${D.files[i].label} (key ${i + 1})">${D.files[i].label}</button>`;
   views.innerHTML = fileBtn(0) + `<button class=wipebtn title="wipe: drag the divider, ${base} left, the other file right (key w)">\u25e7</button>`
     + D.files.slice(1).map((_, i) => fileBtn(i + 1)).join('')
-    + '<span class=dg><button class=diff title="see the difference; the sound stays (key d)"></button><span class=parts></span></span>';
+    + '<span class=dg title="see the difference; the sound stays (key d)"><span class=dl></span><span class=parts></span></span>';
   const hears = $('.parts', views);
 
   // residue selector: [- b | both | + b], or one button for a sample residual
@@ -107,10 +107,11 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
       b.classList.toggle('on', +b.dataset.f === view);
       b.classList.toggle('hear', +b.dataset.f === hf);   // underline = what you hear, always shown
     });
-    const d = $('.diff', views);
+    const d = $('.dg', views);
     d.classList.toggle('on', view === 'diff');
     $('.wipebtn', views).classList.toggle('on', view === 'wipe');
-    d.textContent = `${D.files[other].label} \u2212 ${base}`;
+    $('.dl', d).textContent = `${D.files[other].label} \u2212 ${base}`;
+    $('.la', handle).textContent = base; $('.lb', handle).textContent = D.files[other].label;
     const ab = $('.alt', root);
     ab.hidden = !loop;
     ab.classList.toggle('on', alt);
@@ -246,11 +247,11 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
 
   // buttons and keys
   root.addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
+    const b = e.target.closest('button');
+    if (!b) { if (e.target.closest('.dg')) pickDiff(); return; }
     b.blur();
     if (b.classList.contains('play')) playing ? pause() : play();
     else if (b.classList.contains('file')) pickFile(+b.dataset.f);
-    else if (b.classList.contains('diff')) pickDiff();
     else if (b.classList.contains('wipebtn')) pickWipe();
     else if (b.classList.contains('res')) pickRes(+b.dataset.i);
     else if (b.classList.contains('alt')) { alt = !alt; draw(); }
