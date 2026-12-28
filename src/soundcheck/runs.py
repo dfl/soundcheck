@@ -3,6 +3,7 @@ import datetime as dt
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -17,7 +18,7 @@ def die(msg):
 
 
 def root():
-    return os.path.expanduser(os.environ.get("SOUNDCHECK_ROOT", "~/work/dsp/runs"))
+    return os.path.expanduser(os.environ.get("SOUNDCHECK_ROOT", "~/soundcheck-runs"))
 
 
 def slug(s):
@@ -139,7 +140,9 @@ def ffmpeg_cut(src, out, t0=0.0, length=None):
 
 
 def dipstik():
-    return os.path.expanduser(os.environ.get("SOUNDCHECK_DIPSTIK", "~/work/dsp/dipstik/dipstik.jl"))
+    env = os.environ.get("SOUNDCHECK_DIPSTIK")
+    found = os.path.expanduser(env) if env else shutil.which("dipstik.jl")
+    return found or die("dipstik not found: set SOUNDCHECK_DIPSTIK to your dipstik.jl, or put dipstik.jl on PATH")
 
 
 def ordered_roles(meta):

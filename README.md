@@ -14,7 +14,7 @@ It orchestrates; the analysis and plots come from [dipstik](https://github.com/d
 ## Quick start
 
 ```bash
-soundcheck new brighter-attack                 # ~/work/dsp/runs/<inst>/20261227-1430-brighter-attack/
+soundcheck new brighter-attack                 # ~/soundcheck-runs/<inst>/20261227-1430-brighter-attack/
 soundcheck add rec.mp3@12.3 --len 1.5 --as ref # cut 1.5 s from 12.3 s (sample-accurate)
 soundcheck render --as a -- ./render score.txt {out}
 soundcheck plot                                # numbered PNGs + the Compare panel
@@ -75,8 +75,8 @@ uv tool install --editable .        # puts `soundcheck` on your PATH
 ```
 
 Needs ffmpeg and ffplay, and [dipstik](https://github.com/dfl/dipstik) with Julia
-(`$SOUNDCHECK_DIPSTIK` points to `dipstik.jl`, default `~/work/dsp/dipstik/dipstik.jl`).
-Runs go to `$SOUNDCHECK_ROOT`, default `~/work/dsp/runs`.
+(set `$SOUNDCHECK_DIPSTIK` to your `dipstik.jl`, or put `dipstik.jl` on PATH).
+Runs go to `$SOUNDCHECK_ROOT`, default `~/soundcheck-runs`.
 
 ## Tests
 

@@ -210,3 +210,24 @@ def test_play_dry_run_builds_ffplay_section(root, repo, tmp_path, capsys):
     assert "-ss" not in cmd and cmd[-1].endswith("/b.wav")
     with pytest.raises(SystemExit):
         run("play", "nothing-here", "--dry-run")
+
+
+def test_root_defaults_to_home_soundcheck_runs(monkeypatch):
+    from soundcheck import runs
+    monkeypatch.delenv("SOUNDCHECK_ROOT", raising=False)
+    assert runs.root() == os.path.expanduser("~/soundcheck-runs")
+
+
+def test_dipstik_env_then_path_then_error(monkeypatch, tmp_path):
+    from soundcheck import runs
+    monkeypatch.setenv("SOUNDCHECK_DIPSTIK", "/x/dipstik.jl")
+    assert runs.dipstik() == "/x/dipstik.jl"
+    monkeypatch.delenv("SOUNDCHECK_DIPSTIK")
+    jl = tmp_path / "dipstik.jl"
+    jl.write_text("")
+    jl.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert runs.dipstik() == str(jl)
+    monkeypatch.setenv("PATH", "")
+    with pytest.raises(SystemExit):
+        runs.dipstik()
