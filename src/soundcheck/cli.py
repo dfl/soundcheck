@@ -87,7 +87,7 @@ def cmd_import(a):
     files = [os.path.join(d, f) for d, _, fs in os.walk(src) for f in fs]
     when = dt.datetime.fromtimestamp(max((os.path.getmtime(p) for p in files), default=os.path.getmtime(src)))
     feature = a.feature or os.path.basename(src)
-    run = make_run(inst, feature, when, {"imported": {"from": src, "at": dt.datetime.now().isoformat(), "copy": a.copy}})
+    run = make_run(inst, feature, when, {"git": None, "imported": {"from": src, "at": dt.datetime.now().isoformat(), "copy": a.copy}})
     kept = os.path.join(run, "work", "imported", os.path.basename(src))
     os.makedirs(os.path.dirname(kept))
     (shutil.copytree if a.copy else shutil.move)(src, kept)

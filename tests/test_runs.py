@@ -305,6 +305,7 @@ def test_import_moves_dir_into_dated_run(root, tmp_path, capsys):
     with open(os.path.join(out, "work", "run.json")) as f:
         meta = json.load(f)
     assert meta["imported"]["from"] == str(src)
+    assert meta["git"] is None  # the importing shell's repo says nothing about these files
     assert set(meta["files"]) == {"tweed-clean", "sub-x"}
     assert meta["created"].startswith(dt.datetime.fromtimestamp(1_700_000_000).strftime("%Y-%m-%dT%H:%M"))
 
