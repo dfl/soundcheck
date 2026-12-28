@@ -21,7 +21,10 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
   let hear = 0;                                          // index into S
   let view = 'diff';                                     // 'diff' or a file index
   let other = 1;                                         // the file compared with the first
-  let loop = null, alt = false, playing = false, zoom = 1;
+  let loop = null, alt = false, playing = false, zoom = 1, wipeX = 100;
+  const handle = document.createElement('div');
+  handle.className = 'wipe-handle'; handle.title = `drag: ${base} on the left, the other file on the right`;
+  handle.innerHTML = '<i></i><b></b>';
 
   const tOf = i => S[i].el.currentTime - S[i].lag;      // position in the first file's time
   const fmt = t => t.toFixed(t < 10 ? 3 : 2);
@@ -35,23 +38,23 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
     }, 3);
   }
 
-  // --- buttons: [a] [b] [ablate..] [diff b vs a]   hear [what b lacks] [what b adds]
-  const views = $('.views', root), hears = $('.hears', root);
-  views.classList.add('seg');   // one joined control: pick one picture
+  // --- one joined control: [a | b | b - a ( - +- + )]; the residue parts live inside the b - a tab
+  const views = $('.views', root);
+  views.classList.add('seg');
   views.innerHTML = D.files.map((f, i) => `<button class=file data-f=${i} title="see and hear ${f.label} (key ${i + 1})">${f.label}</button>`).join('')
-    + '<button class=diff title="see the difference; the sound stays (key d)"></button>';
+    + '<span class=dg><button class=diff title="see the difference; the sound stays (key d)"></button><span class=parts></span></span>';
+  const hears = $('.parts', views);
 
   // residue selector: [- b | both | + b], or one button for a sample residual
   function drawHears() {
     const f = D.files[other], idx = n => S.findIndex(s => s.residue && s.file === other && s.label.endsWith(' ' + n));
     const g = f.residue && f.residue.gain_db != null ? `, raised ${f.residue.gain_db >= 0 ? '+' : ''}${f.residue.gain_db} dB to be audible` : '';
-    const opts = [['lacks', '\u2212', `hear the negative part of ${f.label} \u2212 ${base}: what ${f.label} lacks (key l)`],
-                  ['both', '\u00b1', 'hear both parts (key b)'],
-                  ['adds', '+', `hear the positive part of ${f.label} \u2212 ${base}: what ${f.label} adds (key k)`],
-                  ['residual', `${f.label} \u2212 ${base}`, `hear ${f.label} minus ${base}, sample by sample (key l)`]]
+    const opts = [['lacks', '\u2212', `hear the negative part of ${f.label} \u2212 ${base}: what ${f.label} lacks (key -)`],
+                  ['both', '\u00b1', 'hear both parts (key 0)'],
+                  ['adds', '+', `hear the positive part of ${f.label} \u2212 ${base}: what ${f.label} adds (key + or =)`],
+                  ['residual', `${f.label} \u2212 ${base}`, `hear ${f.label} minus ${base}, sample by sample (key -)`]]
       .map(([n, lab, tip]) => [idx(n), lab, tip]).filter(([i]) => i >= 0);
-    hears.innerHTML = opts.length ? '<span class=lab>&#9835;</span><span class=seg>' + opts.map(([i, lab, tip]) =>
-      `<button class=res data-i=${i} title="${tip}${g}">${lab}</button>`).join('') + '</span>' : '';
+    hears.innerHTML = opts.map(([i, lab, tip]) => `<button class=res data-i=${i} title="${tip}${g}">${lab}</button>`).join('');
   }
 
   // key: one bar, a's side to b's side, each segment as wide as its share; details on hover
@@ -87,7 +90,16 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
     const res = S[hear].residue && S[hear].file === other ? S[hear].label.split(' ').pop() : null;
     let show = view === 'diff' ? 'chg-' + other : 'lay-' + view;
     if (view === 'diff' && res && $(`img[data-k="chg-${other}-${res}"]`, stage)) show += '-' + res;
-    $$('img', stage).forEach(im => im.classList.toggle('on', im.dataset.k === show));
+    $$('img', stage).forEach(im => { im.classList.toggle('on', im.dataset.k === show); im.classList.remove('wipe'); });
+    // a or b view: the wipe. a underneath, b on top clipped at the divider; a / b put it at an edge
+    const wiping = view !== 'diff';
+    if (wiping) {
+      $(`img[data-k="lay-0"]`, stage).classList.add('on');
+      const top = $(`img[data-k="lay-${other}"]`, stage);
+      top.classList.add('wipe'); top.style.clipPath = `inset(0 0 0 ${wipeX}%)`;
+    }
+    handle.hidden = !wiping;
+    handle.style.left = `clamp(0px, calc(${wipeX}% - 9px), calc(100% - 18px))`;
     const hf = S[hear].residue ? -1 : S[hear].file;
     $$('.file', views).forEach(b => {
       b.classList.toggle('on', +b.dataset.f === view);
@@ -118,7 +130,8 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
   function pickFile(fi, tb) {                  // see and hear this file
     if (fi < 0 || fi >= D.files.length) return;
     if (fi > 0) other = fi;
-    view = fi; setHear(fileSrc(fi), tb); draw();
+    view = fi; wipeX = fi === 0 ? 100 : 0;       // the divider at the edge: all a, or all b
+    setHear(fileSrc(fi), tb); draw();
   }
   function pickDiff() { view = 'diff'; draw(); }
   function pickRes(i) { setHear(i); view = 'diff'; draw(); }
@@ -195,6 +208,14 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
   const yToF = cy => { const r = box(); const u = 1 - (cy - r.top) / r.height; return Math.pow(10, lo + u * (hi - lo)); };
   function showRegion(a, b) { region.style.display = 'block'; region.style.left = 100 * a / T + '%'; region.style.width = 100 * (b - a) / T + '%'; }
   function clearLoop() { loop = null; region.style.display = 'none'; draw(); }
+  stage.appendChild(handle);
+  let wipeDrag = false;
+  handle.addEventListener('mousedown', e => { wipeDrag = true; e.stopPropagation(); e.preventDefault(); });
+  window.addEventListener('mousemove', e => {
+    if (!wipeDrag) return;
+    const r = box(); wipeX = Math.min(100, Math.max(0, (e.clientX - r.left) / r.width * 100)); draw();
+  });
+  window.addEventListener('mouseup', () => { wipeDrag = false; });
   let drag = null;
   stage.addEventListener('mousedown', e => { drag = { x: e.clientX, t: xToT(e.clientX) }; e.preventDefault(); });
   stage.addEventListener('mousemove', e => { readout.textContent = `${fmt(xToT(e.clientX))} s \u00b7 ${hz(yToF(e.clientY))}`; });
@@ -235,9 +256,9 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
     const k = e.key, res = $$('.res', hears);
     if (k >= '1' && k <= '9') pickFile(+k - 1);
     else if (k === 'd') pickDiff();
-    else if (k === 'l' && res[0]) pickRes(+res[0].dataset.i);
-    else if (k === 'b' && res.length === 3) pickRes(+res[1].dataset.i);
-    else if (k === 'k' && res.length) pickRes(+res[res.length - 1].dataset.i);
+    else if (k === '-' && res[0]) pickRes(+res[0].dataset.i);
+    else if (k === '0' && res.length === 3) pickRes(+res[1].dataset.i);
+    else if ((k === '=' || k === '+') && res.length) pickRes(+res[res.length - 1].dataset.i);
     else if (k === ' ') playing ? pause() : play();
     else if (k === 'a' && loop) { alt = !alt; draw(); }
     else if (k === 'Escape') clearLoop();

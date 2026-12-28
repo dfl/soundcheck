@@ -192,7 +192,7 @@ def compare_section(run, axes):
     blob = json.dumps(data).replace("</", "<\\/")
     js = read(os.path.join(HERE, "compare.js"))
     return ('<div id="compare" class=cmp><div class=bar>'
-            + '<button class=play title="space">&#9654;</button><span class=views></span><span class=hears></span>'
+            + '<button class=play title="space">&#9654;</button><span class=views></span>'
             + '<button class=alt title="each pass of the loop switches between the two files (key: a)" hidden></button>'
             + '<span class=readout></span></div>'
             + '<div class=view><div class=fax></div><div class=stage-wrap><div class=stage>' + "".join(imgs)
