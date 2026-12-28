@@ -21,7 +21,7 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
   let hear = 0;                                          // index into S
   let view = 'diff';                                     // 'diff' or a file index
   let other = 1;                                         // the file compared with the first
-  let loop = null, alt = false, playing = false, zoom = 1, wipeX = 100;
+  let loop = null, alt = false, playing = false, zoom = 1, wipeX = 50;
   const handle = document.createElement('div');
   handle.className = 'wipe-handle'; handle.title = `drag: ${base} on the left, the other file on the right`;
   handle.innerHTML = '<i></i><b></b>';
@@ -41,7 +41,9 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
   // --- one joined control: [a | b | b - a ( - +- + )]; the residue parts live inside the b - a tab
   const views = $('.views', root);
   views.classList.add('seg');
-  views.innerHTML = D.files.map((f, i) => `<button class=file data-f=${i} title="see and hear ${f.label} (key ${i + 1})">${f.label}</button>`).join('')
+  const fileBtn = i => `<button class=file data-f=${i} title="see and hear ${D.files[i].label} (key ${i + 1})">${D.files[i].label}</button>`;
+  views.innerHTML = fileBtn(0) + `<button class=wipebtn title="wipe: drag the divider, ${base} left, the other file right (key w)">\u25e7</button>`
+    + D.files.slice(1).map((_, i) => fileBtn(i + 1)).join('')
     + '<span class=dg><button class=diff title="see the difference; the sound stays (key d)"></button><span class=parts></span></span>';
   const hears = $('.parts', views);
 
@@ -91,8 +93,8 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
     let show = view === 'diff' ? 'chg-' + other : 'lay-' + view;
     if (view === 'diff' && res && $(`img[data-k="chg-${other}-${res}"]`, stage)) show += '-' + res;
     $$('img', stage).forEach(im => { im.classList.toggle('on', im.dataset.k === show); im.classList.remove('wipe'); });
-    // a or b view: the wipe. a underneath, b on top clipped at the divider; a / b put it at an edge
-    const wiping = view !== 'diff';
+    // wipe view: a underneath, b on top clipped at the divider
+    const wiping = view === 'wipe';
     if (wiping) {
       $(`img[data-k="lay-0"]`, stage).classList.add('on');
       const top = $(`img[data-k="lay-${other}"]`, stage);
@@ -107,6 +109,7 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
     });
     const d = $('.diff', views);
     d.classList.toggle('on', view === 'diff');
+    $('.wipebtn', views).classList.toggle('on', view === 'wipe');
     d.textContent = `${D.files[other].label} \u2212 ${base}`;
     const ab = $('.alt', root);
     ab.hidden = !loop;
@@ -130,10 +133,10 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
   function pickFile(fi, tb) {                  // see and hear this file
     if (fi < 0 || fi >= D.files.length) return;
     if (fi > 0) other = fi;
-    view = fi; wipeX = fi === 0 ? 100 : 0;       // the divider at the edge: all a, or all b
-    setHear(fileSrc(fi), tb); draw();
+    view = fi; setHear(fileSrc(fi), tb); draw();
   }
   function pickDiff() { view = 'diff'; draw(); }
+  function pickWipe() { view = 'wipe'; wipeX = 50; draw(); }
   function pickRes(i) { setHear(i); view = 'diff'; draw(); }
 
   function play() { const s = S[hear]; s.el.volume = s.vol; s.el.play(); playing = true; $('.play', root).textContent = '\u275a\u275a'; }
@@ -146,7 +149,7 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
   function alternate(tb) {
     if (S[hear].residue) return seek(tb);
     const fi = S[hear].file === 0 ? other : 0;
-    if (view === 'diff') { setHear(fileSrc(fi), tb); draw(); } else pickFile(fi, tb);
+    if (view === 'diff' || view === 'wipe') { setHear(fileSrc(fi), tb); draw(); } else pickFile(fi, tb);
   }
 
   // playheads on the dipstik PNGs (axes from --axes-dir)
@@ -248,6 +251,7 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
     if (b.classList.contains('play')) playing ? pause() : play();
     else if (b.classList.contains('file')) pickFile(+b.dataset.f);
     else if (b.classList.contains('diff')) pickDiff();
+    else if (b.classList.contains('wipebtn')) pickWipe();
     else if (b.classList.contains('res')) pickRes(+b.dataset.i);
     else if (b.classList.contains('alt')) { alt = !alt; draw(); }
   });
@@ -256,6 +260,7 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
     const k = e.key, res = $$('.res', hears);
     if (k >= '1' && k <= '9') pickFile(+k - 1);
     else if (k === 'd') pickDiff();
+    else if (k === 'w') pickWipe();
     else if (k === '-' && res[0]) pickRes(+res[0].dataset.i);
     else if (k === '0' && res.length === 3) pickRes(+res[1].dataset.i);
     else if ((k === '=' || k === '+') && res.length) pickRes(+res[res.length - 1].dataset.i);
@@ -269,6 +274,6 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
   });
 
   window.soundcheck = { sources: S, time: () => tOf(hear), hearing: () => S[hear].label,
-    seeing: () => view === 'diff' ? 'diff ' + D.files[other].label : D.files[view].label, pickFile, pickDiff, pickRes, play, pause, seek };
+    seeing: () => view === 'diff' ? 'diff ' + D.files[other].label : view === 'wipe' ? 'wipe ' + wipeX.toFixed(0) : D.files[view].label, pickFile, pickDiff, pickRes, play, pause, seek };
   ticks(); draw(); requestAnimationFrame(tick);
 });
