@@ -91,7 +91,7 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
     const hf = S[hear].residue ? -1 : S[hear].file;
     $$('.file', views).forEach(b => {
       b.classList.toggle('on', +b.dataset.f === view);
-      b.classList.toggle('hear', view === 'diff' && +b.dataset.f === hf);   // only when sound and picture differ
+      b.classList.toggle('hear', +b.dataset.f === hf);   // underline = what you hear, always shown
     });
     const d = $('.diff', views);
     d.classList.toggle('on', view === 'diff');

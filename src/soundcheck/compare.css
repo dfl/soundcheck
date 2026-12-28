@@ -18,8 +18,6 @@
 .plot .ph{position:absolute;width:2px;margin-left:-1px;background:#e5194a;pointer-events:none;display:none}
 .cmp .views,.cmp .hears{display:flex;gap:6px;align-items:center}
 .cmp .hears{margin-left:14px}
-.cmp button.hear::after{content:" \266A";color:#d97706}
-.cmp button.on.hear::after{color:#fbbf24}
 .cmp button.alt{margin-left:14px}
 .cmp .legend{gap:8px;font-size:13px}
 .cmp .keybar{display:flex;width:260px;height:12px;border-radius:6px;overflow:hidden}
@@ -35,8 +33,6 @@
 .cmp .seg button{border-radius:0;margin-left:-1px}
 .cmp .seg button:first-child{border-radius:4px 0 0 4px;margin-left:0}
 .cmp .seg button:last-child{border-radius:0 4px 4px 0}
-.cmp .hears .seg button.hear{background:var(--on);color:var(--onfg);border-color:var(--on)}
-.cmp .hears .seg button.hear::after{content:none}
 .cmp .bar{gap:18px}
 .cmp button.play{width:34px;height:34px;padding:0;border-radius:50%;border:none;background:var(--accent);color:#fff;font-size:13px;flex:none}
 .cmp button.play:hover{filter:brightness(1.1)}
@@ -45,3 +41,4 @@
 .cmp .views.seg button:first-child{border-radius:4px 0 0 4px;margin-left:0}
 .cmp .views.seg button:last-child{border-radius:0 4px 4px 0}
 .cmp .hears{margin-left:0;gap:6px}
+.cmp button.hear{box-shadow:inset 0 -3px 0 var(--accent)}
