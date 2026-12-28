@@ -1,7 +1,7 @@
 [project]
 name = "soundcheck"
 version = "0.1.0"
-description = "diff for audio: A/B runs for instrument models"
+description = "diff for audio: A/B comparisons you can see and hear"
 requires-python = ">=3.11"
 license = "MIT"
 dependencies = ["numpy", "scipy", "soundfile", "matplotlib"]

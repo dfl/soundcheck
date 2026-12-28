@@ -4,11 +4,10 @@
 
 ![Compare panel](docs/compare.png)
 
-When you model an instrument (or a hardware unit, or a recording), every round is a comparison:
-the recording against one or more renders. The files pile up in `/tmp`, `build/` and the
-desktop, and a week later nobody knows which plot belonged to which render. soundcheck keeps
-each comparison in one dated folder, with the files you look at on top and everything else
-in `work/`, and builds a page where you can see and hear the difference.
+Modelling an instrument or a pedal, tuning a plugin, changing a codec or a mix: each change
+is a before and after. soundcheck keeps each comparison in one dated folder (the files and
+plots on top, everything else in `work/`) and builds a page where you can see and hear what
+changed.
 
 It orchestrates; the analysis and plots come from [dipstik](https://github.com/dfl/dipstik).
 
