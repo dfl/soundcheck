@@ -231,3 +231,46 @@ def test_dipstik_env_then_path_then_error(monkeypatch, tmp_path):
     monkeypatch.setenv("PATH", "")
     with pytest.raises(SystemExit):
         runs.dipstik()
+
+
+def write_config(tmp_path, text):
+    d = tmp_path / "xdg" / "soundcheck"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "config.toml").write_text(text)
+
+
+def test_config_file_sets_root_dipstik_inst(monkeypatch, tmp_path):
+    from soundcheck import runs
+    for k in ("SOUNDCHECK_ROOT", "SOUNDCHECK_DIPSTIK", "SOUNDCHECK_INST"):
+        monkeypatch.delenv(k, raising=False)
+    write_config(tmp_path, 'root = "~/my-runs"\ndipstik = "~/d/dipstik.jl"\ninst = "Sitar"\n')
+    assert runs.root() == os.path.expanduser("~/my-runs")
+    assert runs.dipstik() == os.path.expanduser("~/d/dipstik.jl")
+    assert runs.instrument(None) == "sitar"
+
+
+def test_env_overrides_config_file(monkeypatch, tmp_path):
+    from soundcheck import runs
+    write_config(tmp_path, 'root = "/from/config"\ndipstik = "/from/config.jl"\ninst = "sitar"\n')
+    monkeypatch.setenv("SOUNDCHECK_ROOT", "/from/env")
+    monkeypatch.setenv("SOUNDCHECK_DIPSTIK", "/from/env.jl")
+    monkeypatch.setenv("SOUNDCHECK_INST", "erhu")
+    assert runs.root() == "/from/env"
+    assert runs.dipstik() == "/from/env.jl"
+    assert runs.instrument(None) == "erhu"
+    assert runs.instrument("tanpura") == "tanpura"
+
+
+def test_config_defaults_to_dot_config(monkeypatch, tmp_path):
+    from soundcheck import runs
+    monkeypatch.delenv("XDG_CONFIG_HOME")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert runs.config_path() == str(tmp_path / ".config" / "soundcheck" / "config.toml")
+
+
+def test_bad_config_file_dies(monkeypatch, tmp_path):
+    from soundcheck import runs
+    monkeypatch.delenv("SOUNDCHECK_ROOT", raising=False)
+    write_config(tmp_path, "root = \n")
+    with pytest.raises(SystemExit):
+        runs.root()

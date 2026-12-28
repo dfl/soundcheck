@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 
 ROLE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 RESERVED = {"listen", "work", "index", "notes", "summary", "latest", "refs"}
@@ -17,8 +18,29 @@ def die(msg):
     raise SystemExit(2)
 
 
+def config_path():
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    return os.path.join(base, "soundcheck", "config.toml")
+
+
+def config():
+    path = config_path()
+    if not os.path.exists(path):
+        return {}
+    with open(path, "rb") as f:
+        try:
+            return tomllib.load(f)
+        except tomllib.TOMLDecodeError as e:
+            die(f"bad config {path}: {e}")
+
+
+def setting(key):
+    """$SOUNDCHECK_<KEY>, else `key` from the config file, else None."""
+    return os.environ.get(f"SOUNDCHECK_{key.upper()}") or config().get(key)
+
+
 def root():
-    return os.path.expanduser(os.environ.get("SOUNDCHECK_ROOT", "~/soundcheck-runs"))
+    return os.path.expanduser(setting("root") or "~/soundcheck-runs")
 
 
 def slug(s):
@@ -32,11 +54,11 @@ def git(*args, cwd=None):
 
 
 def instrument(flag):
-    inst = flag or os.environ.get("SOUNDCHECK_INST")
+    inst = flag or setting("inst")
     if not inst:
         top = git("rev-parse", "--show-toplevel")
         inst = top and os.path.basename(top)
-    return slug(inst) if inst else die("no instrument: pass --inst or set SOUNDCHECK_INST, or run inside the instrument's repo")
+    return slug(inst) if inst else die("no instrument: pass --inst, set SOUNDCHECK_INST or inst in the config file, or run inside the instrument's repo")
 
 
 def git_info():
@@ -140,9 +162,9 @@ def ffmpeg_cut(src, out, t0=0.0, length=None):
 
 
 def dipstik():
-    env = os.environ.get("SOUNDCHECK_DIPSTIK")
-    found = os.path.expanduser(env) if env else shutil.which("dipstik.jl")
-    return found or die("dipstik not found: set SOUNDCHECK_DIPSTIK to your dipstik.jl, or put dipstik.jl on PATH")
+    path = setting("dipstik")
+    found = os.path.expanduser(path) if path else shutil.which("dipstik.jl")
+    return found or die(f"dipstik not found: set dipstik in {config_path()}, or SOUNDCHECK_DIPSTIK, or put dipstik.jl on PATH")
 
 
 def ordered_roles(meta):

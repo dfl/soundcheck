@@ -1,6 +1,7 @@
 """soundcheck: diff for audio. A/B comparisons for DSP workflows.
 
-Runs live in $SOUNDCHECK_ROOT (default ~/soundcheck-runs)/<inst>/<YYYYMMDD-HHMM>-<feature>/.
+Runs live in <root>/<inst>/<YYYYMMDD-HHMM>-<feature>/; root is `root` in
+~/.config/soundcheck/config.toml or $SOUNDCHECK_ROOT (default ~/soundcheck-runs).
 The top level of a run holds only reviewable files; intermediates go in work/.
 Standard references live in <inst>/refs/ and can be named anywhere a file is accepted.
 """
@@ -220,7 +221,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog="soundcheck", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--inst", help="instrument (default: $SOUNDCHECK_INST or the git repo name)")
+    common.add_argument("--inst", help="instrument (default: $SOUNDCHECK_INST, inst in the config file, or the git repo name)")
     common.add_argument("--run", help="run name, name prefix, or feature substring (default: latest)")
 
     s = sub.add_parser("new", parents=[common], help="start a run")

@@ -21,7 +21,7 @@ soundcheck plot                                # numbered PNGs + the Compare pan
 soundcheck open                                # the page
 ```
 
-`<inst>` is the git repository you run it from (or `--inst`, or `$SOUNDCHECK_INST`).
+`<inst>` is the git repository you run it from (or `--inst`, `$SOUNDCHECK_INST`, or `inst` in the [config](#config)).
 
 ## The page
 
@@ -74,9 +74,20 @@ Runs are picked with `--run` (name, prefix or part of the feature); the default 
 uv tool install --editable .        # puts `soundcheck` on your PATH
 ```
 
-Needs ffmpeg and ffplay, and [dipstik](https://github.com/dfl/dipstik) with Julia
-(set `$SOUNDCHECK_DIPSTIK` to your `dipstik.jl`, or put `dipstik.jl` on PATH).
-Runs go to `$SOUNDCHECK_ROOT`, default `~/soundcheck-runs`.
+Needs ffmpeg and ffplay, and [dipstik](https://github.com/dfl/dipstik) with Julia.
+
+## Config
+
+`~/.config/soundcheck/config.toml` (or `$XDG_CONFIG_HOME/soundcheck/config.toml`):
+
+```toml
+root = "~/work/dsp/runs"                  # where runs go; default ~/soundcheck-runs
+dipstik = "~/work/dsp/dipstik/dipstik.jl" # default: dipstik.jl on PATH
+# inst = "erhu"                           # default: the git repo name
+```
+
+Each key can be overridden by `$SOUNDCHECK_ROOT`, `$SOUNDCHECK_DIPSTIK`, `$SOUNDCHECK_INST`
+(and `--inst` beats all).
 
 ## Tests
 
