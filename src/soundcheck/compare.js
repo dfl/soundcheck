@@ -121,8 +121,10 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
     legend();
   }
 
+  let lastFile = 0;
   function setHear(i, tb) {
     if (i < 0 || i >= S.length) return;
+    if (!S[i].residue) lastFile = S[i].file;
     const t = tb ?? tOf(hear), old = S[hear], n = S[i];
     hear = i;
     n.el.currentTime = Math.max(0, t + n.lag);
@@ -136,7 +138,10 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
     if (fi > 0) other = fi;
     view = fi; setHear(fileSrc(fi), tb); draw();
   }
-  function pickDiff() { view = 'diff'; draw(); }
+  function pickDiff() {                       // the whole diff: a residue goes back to the file last heard
+    if (S[hear].residue) setHear(fileSrc(lastFile));
+    view = 'diff'; draw();
+  }
   function pickWipe() { view = 'wipe'; wipeX = 50; draw(); }
   function pickRes(i) { setHear(i); view = 'diff'; draw(); }
 
