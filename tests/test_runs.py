@@ -380,3 +380,21 @@ def test_gc_never_takes_latest(root, repo, capsys, monkeypatch):
     monkeypatch.setenv("PATH", "")
     run("gc", "--yes")
     assert os.path.isdir(d)
+
+
+def test_gc_work_only_keeps_what_cannot_be_rebuilt(root, repo, capsys, monkeypatch):
+    run("new", "old")
+    old = capsys.readouterr().out.strip()
+    run("new", "current")
+    capsys.readouterr()
+    aged(old, 40)
+    w = os.path.join(old, "work")
+    for rel in ("play/a.wav", "layers/x.png", "axes/a.json", "dip/a.json", "renders/a.wav", "logs/render.log",
+                "imported/d/render.cpp", "imported/d/out.f32", "imported/d/k.f64", "imported/d/a.wav", "analysis/note.txt"):
+        os.makedirs(os.path.dirname(os.path.join(w, rel)), exist_ok=True)
+        open(os.path.join(w, rel), "w").close()
+    monkeypatch.setenv("PATH", "")
+    run("gc", "--work-only", "--yes")
+    left = sorted(os.path.relpath(os.path.join(d, f), w) for d, _, fs in os.walk(w) for f in fs)
+    assert left == ["analysis/note.txt", "axes/a.json", "imported/d/a.wav", "imported/d/render.cpp", "layers/x.png",
+                    "logs/render.log", "play/a.wav", "run.json"]

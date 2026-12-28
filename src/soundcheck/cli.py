@@ -273,6 +273,19 @@ def cmd_star(a):
     print(("unstarred " if a.off else "starred ") + os.path.basename(run))
 
 
+REBUILT = ("dip", "renders")   # remade by dip, or copies of the files on top (play/layers/axes feed the page: kept)
+RAW = (".f32", ".f64", ".raw", ".pcm")
+
+
+def rebuildable(work):
+    """What `gc --work-only` may drop: rebuilt folders, and raw sample dumps anywhere in work/."""
+    out = [os.path.join(work, n) for n in REBUILT if os.path.isdir(os.path.join(work, n))]
+    for d, dirs, fs in os.walk(work):
+        dirs[:] = [x for x in dirs if os.path.join(d, x) not in out]
+        out += [os.path.join(d, f) for f in fs if f.lower().endswith(RAW)]
+    return out
+
+
 def cmd_gc(a):
     """Old unstarred runs (and _scratch items older than 3 days) to the Trash. Dry run unless --yes."""
     now = dt.datetime.now()
@@ -288,7 +301,7 @@ def cmd_gc(a):
             if (now - dt.datetime.fromisoformat(m["created"])).days < a.days:
                 continue
             if a.work_only:
-                victims += [os.path.join(r, "work", n) for n in os.listdir(os.path.join(r, "work")) if n != "run.json"]
+                victims += rebuildable(os.path.join(r, "work"))
             else:
                 victims.append(r)
     scratch = os.path.join(root(), "_scratch")
@@ -308,6 +321,9 @@ def cmd_gc(a):
         return
     for v in victims:
         discard(v)
+    for r in sorted({os.path.dirname(os.path.dirname(v)) for v in victims if f"{os.sep}work{os.sep}" in v}):
+        if os.path.isfile(os.path.join(r, "work", "run.json")):
+            index.run_page(r)
     for inst in insts:
         index.inst_page(inst)
     print(f"moved {len(victims)} items, {total / 1e6:.0f} MB, to the Trash")
@@ -405,7 +421,8 @@ def main(argv=None):
 
     s = sub.add_parser("gc", parents=[common], help="old unstarred runs to the Trash (dry run unless --yes)")
     s.add_argument("--days", type=int, default=30, help="older than this many days (default 30)")
-    s.add_argument("--work-only", action="store_true", help="only empty work/ (keeps the files on top and run.json)")
+    s.add_argument("--work-only", action="store_true",
+                   help="only what can be rebuilt: dip, renders and raw .f32/.f64 dumps in work/")
     s.add_argument("--yes", action="store_true", help="really move them to the Trash")
     s.set_defaults(f=cmd_gc)
 

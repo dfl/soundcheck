@@ -135,3 +135,12 @@ def test_render_outdir_for_renderers_that_take_a_folder(renders, tmp_path, capsy
 def test_render_needs_out_placeholder(renders):
     with pytest.raises(SystemExit):
         run("render", "--as", "c", "--", "true")
+
+
+def test_render_rejects_raw_samples(renders, capsys):
+    with pytest.raises(SystemExit):
+        run("render", "--as", "c", "--", "python3", "-c",
+            "import sys, array; array.array('f', [0.0] * 4800).tofile(open(sys.argv[1], 'wb'))", "{out}")
+    err = capsys.readouterr().err
+    assert "not a WAV" in err
+    assert not (renders / "c.wav").exists()

@@ -65,7 +65,7 @@ registered once per instrument: `soundcheck ref add master master.mp3`, then
 | `plot` | dipstik plots and the Compare panel |
 | `dip [-- dipstik flags]` | dipstik checks on every file, a table in `summary.md` |
 | `listen` / `play a@1.2 --len 0.5` | loudness-matched `listen.wav` / play one section |
-| `star [--off]` / `gc [--days 30] [--work-only] [--yes]` | keep a run forever / move old unstarred runs to the Trash (dry run unless `--yes`) |
+| `star [--off]` / `gc [--days 30] [--work-only] [--yes]` | keep a run forever / move old unstarred runs to the Trash; `--work-only` drops only what can be rebuilt (dry run unless `--yes`) |
 | `open`, `ls`, `path`, `index`, `ref` | the page, list runs, paths, rebuild pages, references |
 
 Runs are picked with `--run` (name, prefix or part of the feature); the default is the latest.

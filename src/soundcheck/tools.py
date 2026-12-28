@@ -222,6 +222,10 @@ def cmd_render(a):
     run_logged(run, "render", cmd)
     if not os.path.isfile(out):
         die(f"the command exited 0 but did not write {out}")
+    with open(out, "rb") as f:
+        head = f.read(12)
+    if head[:4] not in (b"RIFF", b"RF64", b"BW64") or head[8:12] != b"WAVE":
+        die(f"{out} is not a WAV file (raw samples?): write a WAV header so the sample rate and channels are recorded")
     ffmpeg_cut(out, top)
     meta = load(run)
     meta["files"][role] = {"source": out, "refname": None, "t0": 0.0, "len": None, "render": cmd,
