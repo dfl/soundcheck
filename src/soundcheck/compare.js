@@ -54,7 +54,7 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
     const opts = [['lacks', '\u2212', `hear the negative part of ${f.label} \u2212 ${base}: what ${f.label} lacks (key -)`],
                   ['both', '\u00b1', 'hear both parts (key 0)'],
                   ['adds', '+', `hear the positive part of ${f.label} \u2212 ${base}: what ${f.label} adds (key + or =)`],
-                  ['residual', `${f.label} \u2212 ${base}`, `hear ${f.label} minus ${base}, sample by sample (key -)`]]
+                  ['residual', '\u00b1', `hear ${f.label} minus ${base}, sample by sample (key -)`]]
       .map(([n, lab, tip]) => [idx(n), lab, tip]).filter(([i]) => i >= 0);
     hears.innerHTML = opts.map(([i, lab, tip]) => `<button class=res data-i=${i} title="${tip}${g}">${lab}</button>`).join('');
   }
