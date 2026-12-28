@@ -35,5 +35,13 @@
 .cmp .seg button{border-radius:0;margin-left:-1px}
 .cmp .seg button:first-child{border-radius:4px 0 0 4px;margin-left:0}
 .cmp .seg button:last-child{border-radius:0 4px 4px 0}
-.cmp .seg button.hear{background:var(--on);color:var(--onfg);border-color:var(--on)}
-.cmp .seg button.hear::after{content:none}
+.cmp .hears .seg button.hear{background:var(--on);color:var(--onfg);border-color:var(--on)}
+.cmp .hears .seg button.hear::after{content:none}
+.cmp .bar{gap:18px}
+.cmp button.play{width:34px;height:34px;padding:0;border-radius:50%;border:none;background:var(--accent);color:#fff;font-size:13px;flex:none}
+.cmp button.play:hover{filter:brightness(1.1)}
+.cmp .views.seg,.cmp .seg{gap:0}
+.cmp .views.seg button{border-radius:0;margin-left:-1px}
+.cmp .views.seg button:first-child{border-radius:4px 0 0 4px;margin-left:0}
+.cmp .views.seg button:last-child{border-radius:0 4px 4px 0}
+.cmp .hears{margin-left:0;gap:6px}

@@ -37,6 +37,7 @@ document.addEventListener('DOMContentLoaded', () => {   // the plots come after 
 
   // --- buttons: [a] [b] [ablate..] [diff b vs a]   hear [what b lacks] [what b adds]
   const views = $('.views', root), hears = $('.hears', root);
+  views.classList.add('seg');   // one joined control: pick one picture
   views.innerHTML = D.files.map((f, i) => `<button class=file data-f=${i} title="see and hear ${f.label} (key ${i + 1})">${f.label}</button>`).join('')
     + '<button class=diff title="see the difference; the sound stays (key d)"></button>';
 
