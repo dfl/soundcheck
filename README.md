@@ -58,6 +58,7 @@ registered once per instrument: `soundcheck ref add master master.mp3`, then
 | | |
 |---|---|
 | `new <feature>` | start a run |
+| `import <dir> [--copy]` | move an old folder into a run dated by its newest file |
 | `add file[@t0] --as role [--len s]` | copy or cut a file into the run (ffmpeg, so mp3 delay is trimmed) |
 | `render --as role -- cmd ... {out}` | run a renderer into the run; its command line is recorded |
 | `exec -- cmd {ref} {a} {work}` | run anything on the run's files, logged |
