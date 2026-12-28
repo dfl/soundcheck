@@ -181,3 +181,20 @@ def log_command(run, name, cmd, r):
     meta = load(run)
     meta["commands"].append({"name": name, "cmd": cmd, "exit": r.returncode, "at": dt.datetime.now().isoformat()})
     save(run, meta)
+
+
+def discard(path):
+    """To the macOS Trash with `trash` when it exists, else <root>/.trash/; never a hard delete."""
+    t = shutil.which("trash")
+    if t:
+        subprocess.run([t, path], check=True)
+        return
+    bin_ = os.path.join(root(), ".trash")
+    os.makedirs(bin_, exist_ok=True)
+    shutil.move(path, os.path.join(bin_, f"{os.path.basename(path)}-{dt.datetime.now():%Y%m%d-%H%M%S%f}"))
+
+
+def du(path):
+    if os.path.isfile(path):
+        return os.path.getsize(path)
+    return sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(path) for f in fs if not os.path.islink(os.path.join(d, f)))

@@ -317,3 +317,66 @@ def test_import_copy_keeps_source_and_does_not_move_latest(root, repo, tmp_path,
     out = capsys.readouterr().out.strip().splitlines()[-1]
     assert src.exists() and out.endswith("-old-thing")
     assert os.path.realpath(root / "erhu" / "latest") == latest
+
+
+def aged(run_dir, days):
+    import datetime as dt
+    p = os.path.join(run_dir, "work", "run.json")
+    with open(p) as f:
+        m = json.load(f)
+    m["created"] = (dt.datetime.now() - dt.timedelta(days=days)).isoformat()
+    with open(p, "w") as f:
+        json.dump(m, f)
+
+
+def three_runs(root, capsys):
+    out = []
+    for name in ("old", "kept", "new"):
+        run("new", name)
+        out.append(capsys.readouterr().out.strip())
+    aged(out[0], 40)
+    aged(out[1], 40)
+    return out
+
+
+def test_star_and_unstar(root, repo, capsys):
+    run("new", "x")
+    d = capsys.readouterr().out.strip()
+    run("star")
+    with open(os.path.join(d, "work", "run.json")) as f:
+        assert json.load(f)["starred"] is True
+    run("star", "--off")
+    with open(os.path.join(d, "work", "run.json")) as f:
+        assert json.load(f)["starred"] is False
+
+
+def test_gc_dry_run_lists_old_unstarred_only(root, repo, capsys, monkeypatch):
+    old, kept, new = three_runs(root, capsys)
+    run("star", "--run", "kept")
+    capsys.readouterr()
+    run("gc")
+    out = capsys.readouterr().out
+    assert os.path.basename(old) in out
+    assert os.path.basename(kept) not in out and os.path.basename(new) not in out
+    assert os.path.isdir(old)
+
+
+def test_gc_yes_discards_and_work_only_keeps_top(root, repo, capsys, monkeypatch):
+    old, kept, new = three_runs(root, capsys)
+    open(os.path.join(kept, "work", "big.f32"), "w").close()
+    monkeypatch.setenv("PATH", "")  # no `trash`: falls back to <root>/.trash
+    run("gc", "--yes", "--work-only")
+    assert os.path.isfile(os.path.join(old, "notes.md")) and os.path.isfile(os.path.join(old, "work", "run.json"))
+    assert not os.path.exists(os.path.join(kept, "work", "big.f32"))
+    run("gc", "--yes")
+    assert not os.path.exists(old) and not os.path.exists(kept) and os.path.isdir(new)
+    assert any(p.name.startswith(os.path.basename(old)) for p in (root / ".trash").iterdir())
+
+
+def test_gc_never_takes_latest(root, repo, capsys, monkeypatch):
+    run("new", "only")
+    d = capsys.readouterr().out.strip()
+    aged(d, 400)
+    monkeypatch.setenv("PATH", "")
+    run("gc", "--yes")
+    assert os.path.isdir(d)

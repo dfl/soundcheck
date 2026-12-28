@@ -18,6 +18,8 @@ from .runs import (
     ROLE,
     die,
     dipstik,
+    discard,
+    du,
     ffmpeg_cut,
     git_info,
     inst_dir,
@@ -217,7 +219,7 @@ def cmd_plot(a):
         die("\n".join(failed))
 
 
-REFRESH = {"new", "import", "add", "plot", "dip", "listen", "exec", "render"}
+REFRESH = {"new", "import", "star", "add", "plot", "dip", "listen", "exec", "render"}
 
 
 def cmd_index(a):
@@ -261,6 +263,54 @@ def cmd_ls(a):
             sha = (g.get("sha") or "")[:8] + ("+" if g.get("dirty") else "")
             name = os.path.basename(r) if not a.all else f"{inst}/{os.path.basename(r)}"
             print(f"{name:48s} {star} {sha:10s} {' '.join(m['files'])}")
+
+
+def cmd_star(a):
+    run = select(instrument(a.inst), a.run)
+    meta = load(run)
+    meta["starred"] = not a.off
+    save(run, meta)
+    print(("unstarred " if a.off else "starred ") + os.path.basename(run))
+
+
+def cmd_gc(a):
+    """Old unstarred runs (and _scratch items older than 3 days) to the Trash. Dry run unless --yes."""
+    now = dt.datetime.now()
+    insts = [slug(a.inst)] if a.inst else sorted(n for n in os.listdir(root()) if not n.startswith((".", "_"))
+                                                and os.path.isdir(os.path.join(root(), n)))
+    victims = []
+    for inst in insts:
+        latest = os.path.realpath(os.path.join(inst_dir(inst), "latest"))
+        for r in runs_of(inst):
+            m = load(r)
+            if m.get("starred") or os.path.realpath(r) == latest:
+                continue
+            if (now - dt.datetime.fromisoformat(m["created"])).days < a.days:
+                continue
+            if a.work_only:
+                victims += [os.path.join(r, "work", n) for n in os.listdir(os.path.join(r, "work")) if n != "run.json"]
+            else:
+                victims.append(r)
+    scratch = os.path.join(root(), "_scratch")
+    if not a.work_only and os.path.isdir(scratch):
+        victims += [os.path.join(scratch, n) for n in sorted(os.listdir(scratch))
+                    if (now.timestamp() - os.path.getmtime(os.path.join(scratch, n))) > 3 * 86400]
+    total = 0
+    for v in victims:
+        size = du(v)
+        total += size
+        print(f"{size / 1e6:9.1f} MB  {os.path.relpath(v, root())}")
+    if not victims:
+        print("nothing to collect")
+        return
+    if not a.yes:
+        print(f"dry run: {len(victims)} items, {total / 1e6:.0f} MB. Add --yes to move them to the Trash.")
+        return
+    for v in victims:
+        discard(v)
+    for inst in insts:
+        index.inst_page(inst)
+    print(f"moved {len(victims)} items, {total / 1e6:.0f} MB, to the Trash")
 
 
 def main(argv=None):
@@ -348,6 +398,16 @@ def main(argv=None):
     s = sub.add_parser("path", parents=[common], help="print the run dir, or create and print work/<kind>")
     s.add_argument("kind", nargs="?")
     s.set_defaults(f=cmd_path)
+
+    s = sub.add_parser("star", parents=[common], help="keep a run forever (gc skips it); --off to undo")
+    s.add_argument("--off", action="store_true")
+    s.set_defaults(f=cmd_star)
+
+    s = sub.add_parser("gc", parents=[common], help="old unstarred runs to the Trash (dry run unless --yes)")
+    s.add_argument("--days", type=int, default=30, help="older than this many days (default 30)")
+    s.add_argument("--work-only", action="store_true", help="only empty work/ (keeps the files on top and run.json)")
+    s.add_argument("--yes", action="store_true", help="really move them to the Trash")
+    s.set_defaults(f=cmd_gc)
 
     s = sub.add_parser("ls", parents=[common], help="list runs, newest first")
     s.add_argument("--all", action="store_true", help="every instrument")
