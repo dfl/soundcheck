@@ -1,6 +1,6 @@
 # soundcheck
 
-**One folder per A/B comparison, and a page to look and listen.**
+**diff for audio.**
 
 ![Compare panel](docs/compare.png)
 
