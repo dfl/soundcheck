@@ -274,3 +274,46 @@ def test_bad_config_file_dies(monkeypatch, tmp_path):
     write_config(tmp_path, "root = \n")
     with pytest.raises(SystemExit):
         runs.root()
+
+
+def old_dir(tmp_path, when=1_700_000_000):
+    d = tmp_path / "mode-renders"
+    (d / "sub").mkdir(parents=True)
+    sine(str(d / "Tweed Clean.wav"))
+    sine(str(d / "sub" / "x.wav"), f=220)
+    (d / "plot.png").write_bytes(b"\x89PNG")
+    (d / "notes.txt").write_text("n")
+    for p in d.rglob("*"):
+        os.utime(p, (when, when))
+    return d
+
+
+def test_import_moves_dir_into_dated_run(root, tmp_path, capsys):
+    src = old_dir(tmp_path)
+    run("import", str(src), "--inst", "triode-pod")
+    out = capsys.readouterr().out.strip()
+    import datetime as dt
+    stamp = dt.datetime.fromtimestamp(1_700_000_000).strftime("%Y%m%d-%H%M")
+    assert os.path.basename(out) == f"{stamp}-mode-renders"
+    assert not src.exists()
+    kept = os.path.join(out, "work", "imported", "mode-renders")
+    assert os.path.isfile(os.path.join(kept, "notes.txt"))
+    # audio and images on top, linked to the kept originals
+    for name in ("tweed-clean.wav", "sub-x.wav", "plot.png"):
+        p = os.path.join(out, name)
+        assert os.path.islink(p) and os.path.exists(p)
+    with open(os.path.join(out, "work", "run.json")) as f:
+        meta = json.load(f)
+    assert meta["imported"]["from"] == str(src)
+    assert set(meta["files"]) == {"tweed-clean", "sub-x"}
+    assert meta["created"].startswith(dt.datetime.fromtimestamp(1_700_000_000).strftime("%Y-%m-%dT%H:%M"))
+
+
+def test_import_copy_keeps_source_and_does_not_move_latest(root, repo, tmp_path, capsys):
+    run("new", "current")
+    latest = os.path.realpath(root / "erhu" / "latest")
+    src = old_dir(tmp_path)
+    run("import", str(src), "--copy", "--feature", "old-thing")
+    out = capsys.readouterr().out.strip().splitlines()[-1]
+    assert src.exists() and out.endswith("-old-thing")
+    assert os.path.realpath(root / "erhu" / "latest") == latest

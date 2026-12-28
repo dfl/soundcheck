@@ -8,6 +8,7 @@ Standard references live in <inst>/refs/ and can be named anywhere a file is acc
 import argparse
 import datetime as dt
 import os
+import shutil
 import subprocess
 
 from . import index, tools
@@ -36,31 +37,76 @@ from .runs import (
 )
 
 
-def cmd_new(a):
-    inst = instrument(a.inst)
-    now = dt.datetime.now()
-    base = f"{now:%Y%m%d-%H%M}-{slug(a.feature)}"
+def make_run(inst, feature, when, extra=None):
+    base = f"{when:%Y%m%d-%H%M}-{slug(feature)}"
     d, n = os.path.join(inst_dir(inst), base), 2
     while os.path.exists(d):
         d, n = os.path.join(inst_dir(inst), f"{base}-{n}"), n + 1
     os.makedirs(os.path.join(d, "work"))
     with open(os.path.join(d, "notes.md"), "w") as f:
-        f.write(f"# {inst}: {a.feature}\n\nObserved differences (time, Hz, dB):\n\n- \n")
+        f.write(f"# {inst}: {feature}\n\nObserved differences (time, Hz, dB):\n\n- \n")
     save(d, {
         "inst": inst,
-        "feature": slug(a.feature),
-        "created": now.isoformat(),
+        "feature": slug(feature),
+        "created": when.isoformat(),
         "cwd": os.getcwd(),
         "git": git_info(),
         "starred": False,
         "files": {},
         "commands": [],
+        **(extra or {}),
     })
+    return d
+
+
+def set_latest(inst, d):
     latest = os.path.join(inst_dir(inst), "latest")
     if os.path.lexists(latest):
         os.remove(latest)
     os.symlink(os.path.basename(d), latest)
+
+
+def cmd_new(a):
+    inst = instrument(a.inst)
+    d = make_run(inst, a.feature, dt.datetime.now())
+    set_latest(inst, d)
     print(d)
+
+
+MEDIA = (".wav", ".flac", ".aif", ".aiff", ".mp3", ".png")
+
+
+def cmd_import(a):
+    """Move (or copy) an old folder into a run dated by its newest file; audio and images linked on top."""
+    src = os.path.realpath(os.path.expanduser(a.dir))
+    if not os.path.isdir(src):
+        die(f"not a folder: {a.dir}")
+    inst = instrument(a.inst)
+    files = [os.path.join(d, f) for d, _, fs in os.walk(src) for f in fs]
+    when = dt.datetime.fromtimestamp(max((os.path.getmtime(p) for p in files), default=os.path.getmtime(src)))
+    feature = a.feature or os.path.basename(src)
+    run = make_run(inst, feature, when, {"imported": {"from": src, "at": dt.datetime.now().isoformat(), "copy": a.copy}})
+    kept = os.path.join(run, "work", "imported", os.path.basename(src))
+    os.makedirs(os.path.dirname(kept))
+    (shutil.copytree if a.copy else shutil.move)(src, kept)
+    meta = load(run)
+    for d, _, fs in sorted(os.walk(kept)):
+        for f in sorted(fs):
+            stem, ext = os.path.splitext(f)
+            if ext.lower() not in MEDIA:
+                continue
+            rel = os.path.relpath(os.path.join(d, stem), kept)
+            name = slug(rel.replace(os.sep, "-"))
+            while os.path.lexists(os.path.join(run, name + ext.lower())) or name in RESERVED:
+                name += "-x"
+            os.symlink(os.path.relpath(os.path.join(d, f), run), os.path.join(run, name + ext.lower()))
+            if ext.lower() == ".wav":
+                meta["files"][name] = {"source": os.path.join(d, f), "refname": None, "t0": 0.0, "len": None,
+                                       "added": dt.datetime.now().isoformat()}
+    save(run, meta)
+    if not os.path.lexists(os.path.join(inst_dir(inst), "latest")):
+        set_latest(inst, run)
+    print(run)
 
 
 def cmd_add(a):
@@ -171,7 +217,7 @@ def cmd_plot(a):
         die("\n".join(failed))
 
 
-REFRESH = {"new", "add", "plot", "dip", "listen", "exec", "render"}
+REFRESH = {"new", "import", "add", "plot", "dip", "listen", "exec", "render"}
 
 
 def cmd_index(a):
@@ -227,6 +273,12 @@ def main(argv=None):
     s = sub.add_parser("new", parents=[common], help="start a run")
     s.add_argument("feature")
     s.set_defaults(f=cmd_new)
+
+    s = sub.add_parser("import", parents=[common], help="move an old folder into a run dated by its newest file")
+    s.add_argument("dir")
+    s.add_argument("--feature", help="default: the folder name")
+    s.add_argument("--copy", action="store_true", help="copy instead of move")
+    s.set_defaults(f=cmd_import)
 
     s = sub.add_parser("add", parents=[common], help="copy or cut a file or reference into the run")
     s.add_argument("file", help="path[@t0] or registered reference[@t0]")
